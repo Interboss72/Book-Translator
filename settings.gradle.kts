@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MiruTime"
+rootProject.name = "Book-Translator"
 include(":app")
 include(":ui-kit")
 include(":core-reader-model")
