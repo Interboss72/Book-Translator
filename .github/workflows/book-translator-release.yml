@@ -1,0 +1,44 @@
+name: BOOK TRANSLATOR Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assemblePlainDebug --no-daemon
+
+      - name: Verify APK
+        run: |
+          APK="app/build/outputs/apk/plain/debug/app-plain-debug.apk"
+          test -s "$APK"
+          file "$APK"
+          ls -lh "$APK"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          name: BOOK TRANSLATOR v0.1.0
+          files: app/build/outputs/apk/plain/debug/app-plain-debug.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
