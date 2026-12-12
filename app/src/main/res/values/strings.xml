@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launcher label: release default; the debug build overrides it with
-    resValue("string", "app_name", "MiruTime Debug"). -->
-    <string name="app_name" translatable="false">MiruTime</string>
+    <!-- Launcher label for the Book Translator app. -->
+    <string name="app_name" translatable="false">BOOK TRANSLATOR</string>
 
     <!-- Bottom navigation -->
     <string name="nav_dashboard">Dashboard</string>
@@ -19,7 +18,7 @@
     <string name="header_theme">Theme</string>
     <string name="header_more">More screens</string>
     <string name="header_more_desc">Migration, downloads, regex rules and extensions</string>
-    <string name="header_app_icon">MiruTime</string>
+    <string name="header_app_icon">BOOK TRANSLATOR</string>
     <string name="header_updates">Updates</string>
     <string name="header_updates_desc">New chapters and auto-update</string>
     <string name="header_history">History</string>
