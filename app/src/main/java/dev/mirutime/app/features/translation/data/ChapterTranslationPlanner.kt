@@ -72,8 +72,9 @@ object ChapterTranslationPlanner {
 
     /** Same identity RoomTranslationCache stores; one place, no drift. */
     fun promptHash(prompt: PromptSpec?): String {
-        val text = prompt?.text.orEmpty() + "\u0000" +
-            prompt?.version.orEmpty() + "\u0000" + prompt?.context.orEmpty()
+        val base = prompt?.text.orEmpty() + "\u0000" + prompt?.version.orEmpty()
+        val context = prompt?.context?.takeIf { it.isNotBlank() }
+        val text = if (context == null) base else base + "\u0000" + context
         return java.security.MessageDigest.getInstance("SHA-256")
             .digest(text.encodeToByteArray())
             .joinToString("") { "%02x".format(it) }
