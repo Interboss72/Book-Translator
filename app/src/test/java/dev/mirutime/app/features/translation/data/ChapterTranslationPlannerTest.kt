@@ -107,7 +107,7 @@ class ChapterTranslationPlannerTest {
             updatedAt = 10L,
         )
 
-        assertEquals(base, ChapterTranslationPlanner.promptWithMemory(base, memory))
+        assertEquals(base, ChapterTranslationPlanner.promptWithMemory(base, memory, ProviderId.GEMINI))
     }
 
     @Test
