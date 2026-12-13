@@ -44,7 +44,7 @@ internal fun renderPrompt(
     if (context.isEmpty()) return rendered
 
     return rendered + "\n\n" +
-        "BOOK CONTINUITY CONTEXT (reference only; do not translate this section):\\n" +
+        "BOOK CONTINUITY CONTEXT (reference only; do not translate this section):\n" +
         context + "\n" +
         "Use the glossary and established facts consistently. Do not invent facts " +
         "or let this context override the current chapter."
