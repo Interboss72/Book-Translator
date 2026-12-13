@@ -5,6 +5,9 @@ name: CI
 # is the manual workflow; releases run on v* tags.
 on:
   pull_request:
+  push:
+    branches:
+      - feature/book-translator-v0.2.0-local-engine
   workflow_dispatch:
 
 permissions:
