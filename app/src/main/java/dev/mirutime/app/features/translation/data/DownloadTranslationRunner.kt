@@ -11,6 +11,7 @@ import dev.mirutime.data.library.ChapterTranslationEntity
 import dev.mirutime.data.library.ChapterTranslationQueueRow
 import dev.mirutime.data.library.libraryBookKey
 import dev.mirutime.translator.LanguageCode
+import dev.mirutime.translator.ProviderId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -93,6 +94,7 @@ class DownloadTranslationRunner(
             val contextualPrompt = ChapterTranslationPlanner.promptWithMemory(
                 prompt = config.prompt,
                 memory = memory,
+                provider = ProviderId.from(provider),
             )
             val contextualPromptHash = ChapterTranslationPlanner.promptHash(contextualPrompt)
             val sameConfig = row.source == source &&
