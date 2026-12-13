@@ -278,7 +278,7 @@ class LibraryBackupImportTest {
                 sourceLanguage = "en",
                 targetLanguage = "ru",
                 summary = "The crew reached the city.",
-                glossaryJson = "{\\"Mira\\":\\"Мира\\"}",
+                glossaryJson = "{\"Mira\":\"Мира\"}",
                 styleNotes = "Keep dialogue concise.",
                 lastProcessedChapterIndex = 4,
                 revision = 3,
@@ -291,7 +291,7 @@ class LibraryBackupImportTest {
                 sourceLanguage = "en",
                 targetLanguage = "uk",
                 summary = "The crew reached the city.",
-                glossaryJson = "{\\"Mira\\":\\"Міра\\"}",
+                glossaryJson = "{\"Mira\":\"Міра\"}",
                 styleNotes = "Preserve names.",
                 lastProcessedChapterIndex = 2,
                 revision = 2,
@@ -308,12 +308,12 @@ class LibraryBackupImportTest {
         assertNotEquals(sourceBook, imported.bookId)
         val ru = assertNotNull(target.libraryDao().bookTranslationMemory(imported.bookId, "en", "ru"))
         assertEquals("The crew reached the city.", ru.summary)
-        assertEquals("{\\"Mira\\":\\"Мира\\"}", ru.glossaryJson)
+        assertEquals("{\"Mira\":\"Мира\"}", ru.glossaryJson)
         assertEquals("Keep dialogue concise.", ru.styleNotes)
         assertEquals(4, ru.lastProcessedChapterIndex)
         assertEquals(3, ru.revision)
         val uk = assertNotNull(target.libraryDao().bookTranslationMemory(imported.bookId, "en", "uk"))
-        assertEquals("{\\"Mira\\":\\"Міра\\"}", uk.glossaryJson)
+        assertEquals("{\"Mira\":\"Міра\"}", uk.glossaryJson)
         assertEquals("Preserve names.", uk.styleNotes)
         assertEquals(2, uk.lastProcessedChapterIndex)
     }
