@@ -488,10 +488,9 @@ private fun migrateV15ToV16(connection: SQLiteConnection) {
 }
 
 /**
- * Room refuses to open a migrated file whose `room_master_table` still carries
- * an older hash. The live import opens the staged database through Room, so the
- * migrator publishes the current identity itself. `15.json` is the source of
- * truth.
+ * A staged backup has been migrated outside Room. Remove its stale identity
+ * row so Room validates the complete v16 schema and writes the compiler-
+ * generated identity hash when the restored database is first opened.
  */
 private fun updateRoomIdentity(connection: SQLiteConnection) {
     if (!connection.tableExists("room_master_table")) return
