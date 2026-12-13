@@ -693,3 +693,33 @@ data class HistoryEntity(
     val chapterIndex: Int? = null,
     val chapterId: Long? = null,
 )
+
+
+/**
+ * Persistent literary context for one book and language pair. Provider/model
+ * are deliberately not part of the identity: switching online providers must
+ * not discard the established glossary and story summary.
+ */
+@Entity(
+    tableName = "book_translation_memory",
+    primaryKeys = ["bookId", "sourceLanguage", "targetLanguage"],
+    foreignKeys = [
+        ForeignKey(
+            entity = BookEntity::class,
+            parentColumns = ["bookId"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class BookTranslationMemoryEntity(
+    val bookId: Long,
+    val sourceLanguage: String,
+    val targetLanguage: String,
+    val summary: String = "",
+    val glossaryJson: String = "{}",
+    val styleNotes: String = "",
+    val lastProcessedChapterIndex: Int? = null,
+    val revision: Int = 1,
+    val updatedAt: Long,
+)
