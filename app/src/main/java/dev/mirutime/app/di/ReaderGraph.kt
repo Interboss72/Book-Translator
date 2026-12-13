@@ -141,6 +141,10 @@ class ReaderGraph(
                     ChapterTranslationPlanner.config(bookUrl, mode)
                 }
             },
+            memory = { bookUrl, source, target ->
+                val bookId = libraryRepository?.book(bookUrl)?.bookId
+                bookId?.let { id -> libraryRepository.bookTranslationMemory(id, source, target) }
+            },
             submit = { request -> translations.submitForced(request) },
         ),
         scope = dataScope,
