@@ -483,7 +483,7 @@ private suspend fun importLibraryBackupRows(
     // identity map as every other book-owned row. The language pair remains
     // part of the key, so memories for different translation directions never mix.
     forEachOffsetPage(pageSize, source::backupBookTranslationMemory) { memory ->
-        val bookId = bookIds[memory.bookId] ?: return@forEachPage
+        val bookId = bookIds[memory.bookId] ?: return@forEachOffsetPage
         target.upsertBookTranslationMemory(memory.copy(bookId = bookId))
     }
 
