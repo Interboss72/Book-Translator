@@ -269,6 +269,55 @@ class LibraryBackupImportTest {
     }
 
     @Test
+    fun `restore remaps book translation memory for every language pair`() = runTest {
+        val source = openRoom()
+        val sourceBook = LibraryRepository(source.libraryDao()).saveBook(book("https://s/memory"))
+        source.libraryDao().upsertBookTranslationMemory(
+            BookTranslationMemoryEntity(
+                bookId = sourceBook,
+                sourceLanguage = "en",
+                targetLanguage = "ru",
+                summary = "The crew reached the city.",
+                glossaryJson = "{\\"Mira\\":\\"Мира\\"}",
+                styleNotes = "Keep dialogue concise.",
+                lastProcessedChapterIndex = 4,
+                revision = 3,
+                updatedAt = 40L,
+            ),
+        )
+        source.libraryDao().upsertBookTranslationMemory(
+            BookTranslationMemoryEntity(
+                bookId = sourceBook,
+                sourceLanguage = "en",
+                targetLanguage = "uk",
+                summary = "The crew reached the city.",
+                glossaryJson = "{\\"Mira\\":\\"Міра\\"}",
+                styleNotes = "Preserve names.",
+                lastProcessedChapterIndex = 2,
+                revision = 2,
+                updatedAt = 20L,
+            ),
+        )
+
+        val target = openRoom()
+        val targetBook = LibraryRepository(target.libraryDao()).saveBook(book("https://t/existing"))
+        target.importLibraryBackup(source.libraryDao(), pageSize = 1)
+
+        val imported = assertNotNull(target.libraryDao().bookByInstallAndUrl("local-books", "https://s/memory"))
+        assertNotEquals(sourceBook, imported.bookId)
+        val ru = assertNotNull(target.libraryDao().bookTranslationMemory(imported.bookId, "en", "ru"))
+        assertEquals("The crew reached the city.", ru.summary)
+        assertEquals("{\\"Mira\\":\\"Мира\\"}", ru.glossaryJson)
+        assertEquals("Keep dialogue concise.", ru.styleNotes)
+        assertEquals(4, ru.lastProcessedChapterIndex)
+        assertEquals(3, ru.revision)
+        val uk = assertNotNull(target.libraryDao().bookTranslationMemory(imported.bookId, "en", "uk"))
+        assertEquals("{\\"Mira\\":\\"Міра\\"}", uk.glossaryJson)
+        assertEquals("Preserve names.", uk.styleNotes)
+        assertEquals(2, uk.lastProcessedChapterIndex)
+    }
+
+    @Test
     fun `restore journal is written in the transaction and hidden from migrations`() = runTest {
         val source = openRoom()
         val sourceRepo = LibraryRepository(source.libraryDao())
