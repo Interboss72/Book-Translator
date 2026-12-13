@@ -108,6 +108,26 @@ class LibraryRepository(
 
     suspend fun book(bookId: Long): BookEntity? = dao.book(bookId)
 
+    /**
+     * Literary context is scoped to a stable book id and language pair.
+     * Provider/model are intentionally absent so the memory survives provider changes.
+     */
+    suspend fun bookTranslationMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): BookTranslationMemoryEntity? =
+        dao.bookTranslationMemory(bookId, sourceLanguage, targetLanguage)
+
+    suspend fun saveBookTranslationMemory(memory: BookTranslationMemoryEntity) =
+        dao.upsertBookTranslationMemory(memory)
+
+    suspend fun deleteBookTranslationMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ) = dao.deleteBookTranslationMemory(bookId, sourceLanguage, targetLanguage)
+
     suspend fun book(bookUrl: String): BookEntity? = bookRow(bookUrl)
 
     // A route/UI may pass an opaque BookKey. Decode it before touching the DB;
