@@ -2048,6 +2048,31 @@ interface LibraryDao {
 
     @Query("DELETE FROM source_icons")
     suspend fun deleteSourceIconsCache()
+    // --- book translation memory --------------------------------------------
+
+    @Query(
+        "SELECT * FROM book_translation_memory WHERE bookId = :bookId " +
+            "AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage LIMIT 1",
+    )
+    suspend fun bookTranslationMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): BookTranslationMemoryEntity?
+
+    @Upsert
+    suspend fun upsertBookTranslationMemory(memory: BookTranslationMemoryEntity)
+
+    @Query(
+        "DELETE FROM book_translation_memory WHERE bookId = :bookId " +
+            "AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage",
+    )
+    suspend fun deleteBookTranslationMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): Int
+
 }
 
 data class DirectBookWrite(val bookId: Long, val created: Boolean)
