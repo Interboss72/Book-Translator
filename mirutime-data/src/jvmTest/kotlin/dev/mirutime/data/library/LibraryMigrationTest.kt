@@ -91,7 +91,7 @@ class LibraryMigrationTest {
         val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
         try {
             val repository = LibraryRepository(migrated.libraryDao())
-            assertEquals(15, LibrarySchemaVersion)
+            assertEquals(16, LibrarySchemaVersion)
             assertEquals("https://migrate.test/book", repository.book(bookId)?.url)
             assertEquals(chapterId, repository.chapters(bookId).single().chapterId)
 
@@ -223,7 +223,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(5, connection.long("SELECT COUNT(*) FROM books").toInt())
             assertEquals(5003, connection.long("SELECT COUNT(*) FROM chapters").toInt())
             listOf(
@@ -417,7 +417,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(1, connection.long("SELECT COUNT(*) FROM video_progress").toInt())
             assertTrue(connection.indexExists("index_video_progress_bookId", "video_progress"))
         }
@@ -457,7 +457,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(0, connection.long("SELECT COUNT(*) FROM video_progress").toInt())
         }
     }
@@ -533,7 +533,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("local_book_files").contains("origin_catalog_url"))
             assertTrue(connection.columns("opds_entries").contains("feed_url"))
             assertTrue(connection.indexExists("index_opds_entries_catalogUrl_updatedAt", "opds_entries"))
@@ -574,7 +574,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertEquals(0, connection.long("SELECT COUNT(*) FROM opds_entries").toInt())
         }
     }
@@ -607,7 +607,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("books").contains("chaptersLastPage"))
         }
     }
@@ -639,7 +639,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("books").contains("chaptersLastPage"))
             assertEquals(1, connection.long("SELECT COUNT(*) FROM books").toInt())
         }
@@ -697,7 +697,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translations").contains("statusText"))
             assertTrue(connection.columns("book_translations").contains("statusSource"))
         }
@@ -756,7 +756,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translations").contains("genresJson"))
             assertTrue(connection.columns("book_translations").contains("genresSourceJson"))
         }
@@ -814,7 +814,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translations").contains("statusText"))
             assertTrue(connection.columns("book_translations").contains("statusSource"))
             assertEquals(1, connection.long("SELECT COUNT(*) FROM book_translations").toInt())
@@ -905,7 +905,7 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(15, connection.long("PRAGMA user_version").toInt())
+            assertEquals(LibrarySchemaVersion, connection.long("PRAGMA user_version").toInt())
             // The list row was deleted, but the backfill/index remain valid and
             // the book itself is intact.
             assertEquals(0, connection.long("SELECT COUNT(*) FROM history").toInt())
@@ -941,6 +941,50 @@ class LibraryMigrationTest {
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
             assertEquals(99, connection.long("PRAGMA user_version").toInt())
             assertEquals(1, connection.long("SELECT COUNT(*) FROM books").toInt())
+        }
+    }
+
+
+    @Test
+    fun migration15To16CreatesMemoryAndBackupRestoreKeepsIt() = runTest {
+        val file = File(tempDir(), "backup-v15-memory.db")
+        var bookId: Long
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val repository = LibraryRepository(created.libraryDao())
+            bookId = repository.saveBook(book("https://memory-v15.test/book"))
+            created.libraryDao().upsertBookTranslationMemory(
+                BookTranslationMemoryEntity(
+                    bookId = bookId, sourceLanguage = "en", targetLanguage = "ru",
+                    summary = "Контекст книги", glossaryJson = """{"Mara":"Мара"}""",
+                    styleNotes = "Сдержанный литературный стиль",
+                    lastProcessedChapterIndex = 7, revision = 2, updatedAt = 900L,
+                ),
+            )
+        } finally { created.close() }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            connection.exec("DROP TABLE book_translation_memory")
+            connection.exec("PRAGMA user_version = 15")
+            connection.exec("UPDATE room_master_table SET identity_hash = 'eda5efe50696938c4593af4313d3ee3e' WHERE id = 42")
+        }
+
+        migrateBackupDatabase(file.absolutePath, fromVersion = 15)
+        val restored = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val memory = restored.libraryDao().bookTranslationMemory(bookId, "en", "ru")
+            assertNotNull(memory)
+            assertEquals("Контекст книги", memory.summary)
+            assertEquals("""{"Mara":"Мара"}""", memory.glossaryJson)
+            assertEquals("Сдержанный литературный стиль", memory.styleNotes)
+            assertEquals(7, memory.lastProcessedChapterIndex)
+            assertEquals(2, memory.revision)
+        } finally { restored.close() }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            assertEquals(16, connection.long("PRAGMA user_version").toInt())
+            assertTrue(connection.columns("book_translation_memory").contains("glossaryJson"))
+            assertEquals(1, connection.long("SELECT COUNT(*) FROM book_translation_memory").toInt())
         }
     }
 
