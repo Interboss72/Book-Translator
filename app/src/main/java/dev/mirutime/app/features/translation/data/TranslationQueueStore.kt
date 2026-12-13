@@ -1,5 +1,6 @@
 package dev.mirutime.app.features.translation.data
 
+import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.data.library.BookEntity
 import dev.mirutime.data.library.ChapterBodyEntity
 import dev.mirutime.data.library.ChapterEntity
@@ -31,6 +32,15 @@ interface TranslationQueueStore {
     suspend fun save(row: ChapterTranslationEntity): Long
     suspend fun blocks(translationId: Long): List<TranslationBlockEntity>
     suspend fun delete(translationId: Long)
+
+    /** Persistent literary context is independent of provider/model. */
+    suspend fun translationMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): BookTranslationMemoryEntity? = null
+
+    suspend fun saveTranslationMemory(memory: BookTranslationMemoryEntity) = Unit
 
     /** Exact cache row for the real (post-download) source hash. */
     suspend fun exact(
@@ -84,6 +94,16 @@ class RoomTranslationQueueStore(
         library.translationBlocks(translationId)
 
     override suspend fun delete(translationId: Long) = library.deleteChapterTranslation(translationId)
+
+    override suspend fun translationMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): BookTranslationMemoryEntity? =
+        library.bookTranslationMemory(bookId, sourceLanguage, targetLanguage)
+
+    override suspend fun saveTranslationMemory(memory: BookTranslationMemoryEntity) =
+        library.saveBookTranslationMemory(memory)
 
     override suspend fun exact(
         chapterId: Long,
