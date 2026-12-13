@@ -53,6 +53,13 @@ jobs:
       # never compiles them. Gate them here so a PR cannot break the
       # experimental build without a red check. The manga APK is now 4-ABI
       # (NCNN on arm64, ONNX Runtime elsewhere); artifacts stay unsplit here.
+      - name: Export Room v16 schema for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schema-v16
+          path: mirutime-data/schemas/dev.mirutime.data.library.LibraryDatabase/16.json
+          if-no-files-found: error
+
       - name: Manga build and tests
         run: |
           chmod +x gradlew
