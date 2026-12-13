@@ -33,6 +33,15 @@ object ChapterTranslationPlanner {
     /** Cache identity for persisted reader translations; bump with the parser. */
     const val PIPELINE_VERSION = "reader-1"
 
+    // Only generative providers can consume story/glossary/style instructions.
+    // Traditional translation endpoints silently ignore prompts.
+    private val ContextAwareProviders = setOf(
+        ProviderId.GEMINI,
+        ProviderId.OPENAI,
+        ProviderId.OPENAI_COMPATIBLE,
+        ProviderId.ANTHROPIC,
+    )
+
     /**
      * Placeholder source hash on a download-intent row: the body is not
      * downloaded yet, so the real block hash cannot be computed. The worker
@@ -77,8 +86,9 @@ object ChapterTranslationPlanner {
     fun promptWithMemory(
         prompt: PromptSpec?,
         memory: BookTranslationMemoryEntity?,
+        provider: ProviderId?,
     ): PromptSpec? {
-        if (memory == null) return prompt
+        if (memory == null || provider !in ContextAwareProviders) return prompt
         val sections = buildList {
             memory.summary.trim().takeIf { it.isNotEmpty() }?.let {
                 add("STORY SO FAR:\n" + it.take(5_000))
