@@ -43,9 +43,9 @@ internal fun renderPrompt(
     val context = prompt?.context?.trim().orEmpty()
     if (context.isEmpty()) return rendered
 
-    return rendered + "\\n\\n" +
+    return rendered + "\n\n" +
         "BOOK CONTINUITY CONTEXT (reference only; do not translate this section):\\n" +
-        context + "\\n" +
+        context + "\n" +
         "Use the glossary and established facts consistently. Do not invent facts " +
         "or let this context override the current chapter."
 }
