@@ -3,6 +3,7 @@ package dev.mirutime.app.features.translation.data
 import dev.mirutime.app.features.reader.document.BlockId
 import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.translator.PromptSpec
+import dev.mirutime.translator.ProviderId
 import dev.mirutime.app.features.reader.document.BlockKind
 import dev.mirutime.app.features.reader.document.ReaderBlock
 import dev.mirutime.app.features.reader.document.ReaderDocument
@@ -71,7 +72,7 @@ class ChapterTranslationPlannerTest {
             updatedAt = 10L,
         )
 
-        val contextual = ChapterTranslationPlanner.promptWithMemory(base, memory)
+        val contextual = ChapterTranslationPlanner.promptWithMemory(base, memory, ProviderId.GEMINI)
 
         assertEquals(base.text, contextual?.text)
         assertEquals(base.version, contextual?.version)
