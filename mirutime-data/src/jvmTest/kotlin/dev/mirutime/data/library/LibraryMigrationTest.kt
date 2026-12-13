@@ -948,21 +948,14 @@ class LibraryMigrationTest {
     @Test
     fun migration15To16CreatesMemoryAndBackupRestoreKeepsIt() = runTest {
         val file = File(tempDir(), "backup-v15-memory.db")
-        var bookId: Long
         val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
-        try {
-            val repository = LibraryRepository(created.libraryDao())
-            bookId = repository.saveBook(book("https://memory-v15.test/book"))
-            created.libraryDao().upsertBookTranslationMemory(
-                BookTranslationMemoryEntity(
-                    bookId = bookId, sourceLanguage = "en", targetLanguage = "ru",
-                    summary = "Контекст книги", glossaryJson = """{"Mara":"Мара"}""",
-                    styleNotes = "Сдержанный литературный стиль",
-                    lastProcessedChapterIndex = 7, revision = 2, updatedAt = 900L,
-                ),
-            )
-        } finally { created.close() }
+        val bookId = try {
+            LibraryRepository(created.libraryDao()).saveBook(book("https://memory-v15.test/book"))
+        } finally {
+            created.close()
+        }
 
+        // A genuine v15 database has no translation-memory table or rows.
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
             connection.exec("DROP TABLE book_translation_memory")
             connection.exec("PRAGMA user_version = 15")
@@ -970,16 +963,41 @@ class LibraryMigrationTest {
         }
 
         migrateBackupDatabase(file.absolutePath, fromVersion = 15)
+
+        // The v15 -> v16 migration creates an empty table. Then verify that
+        // newly stored memory survives closing and reopening the restored DB.
         val restored = buildLibraryDatabase(libraryDatabaseBuilder(file))
         try {
-            val memory = restored.libraryDao().bookTranslationMemory(bookId, "en", "ru")
+            assertNull(restored.libraryDao().bookTranslationMemory(bookId, "en", "ru"))
+            restored.libraryDao().upsertBookTranslationMemory(
+                BookTranslationMemoryEntity(
+                    bookId = bookId,
+                    sourceLanguage = "en",
+                    targetLanguage = "ru",
+                    summary = "Контекст книги",
+                    glossaryJson = """{"Mara":"Мара"}""",
+                    styleNotes = "Сдержанный литературный стиль",
+                    lastProcessedChapterIndex = 7,
+                    revision = 2,
+                    updatedAt = 900L,
+                ),
+            )
+        } finally {
+            restored.close()
+        }
+
+        val reopened = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val memory = reopened.libraryDao().bookTranslationMemory(bookId, "en", "ru")
             assertNotNull(memory)
             assertEquals("Контекст книги", memory.summary)
             assertEquals("""{"Mara":"Мара"}""", memory.glossaryJson)
             assertEquals("Сдержанный литературный стиль", memory.styleNotes)
             assertEquals(7, memory.lastProcessedChapterIndex)
             assertEquals(2, memory.revision)
-        } finally { restored.close() }
+        } finally {
+            reopened.close()
+        }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
             assertEquals(16, connection.long("PRAGMA user_version").toInt())
