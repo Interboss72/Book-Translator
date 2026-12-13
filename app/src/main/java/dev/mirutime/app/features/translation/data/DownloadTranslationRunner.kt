@@ -2,6 +2,7 @@ package dev.mirutime.app.features.translation.data
 
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.app.features.downloads.data.DownloadFileStore
+import dev.mirutime.app.features.translation.domain.ChapterTranslationResult
 import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
@@ -178,12 +179,22 @@ class DownloadTranslationRunner(
                     // A reader run already produced this exact cache entry.
                     store.delete(row.translationId)
                 }
-                advanceMemory(
-                    bookId = bookId,
-                    sourceLanguage = memorySourceLanguage,
-                    targetLanguage = memoryTargetLanguage,
-                    chapterIndex = chapter.idx,
-                )
+                val cachedProvider = ProviderId.from(provider)
+                if (cachedProvider != null) {
+                    updateBookMemory(
+                        request = request,
+                        translated = ChapterTranslationResult(
+                            translations = store.blocks(exact.translationId)
+                                .associate { it.blockIndex to it.translatedText },
+                            provider = cachedProvider,
+                            model = exact.model,
+                        ),
+                        bookId = bookId,
+                        sourceLanguage = memorySourceLanguage,
+                        targetLanguage = memoryTargetLanguage,
+                        chapterIndex = chapter.idx,
+                    )
+                }
                 cached++
                 continue
             }
@@ -236,7 +247,9 @@ class DownloadTranslationRunner(
                     if (exact != null && exact.translationId != row.translationId) {
                         store.delete(row.translationId)
                     }
-                    advanceMemory(
+                    updateBookMemory(
+                        request = request,
+                        translated = outcome.value,
                         bookId = bookId,
                         sourceLanguage = memorySourceLanguage,
                         targetLanguage = memoryTargetLanguage,
@@ -294,6 +307,55 @@ class DownloadTranslationRunner(
                 updatedAt = now(),
             ),
         )
+    }
+
+    /**
+     * Analyzes only a chapter not yet reflected in this book/language memory.
+     * Analysis uses the same configured generative provider; unsupported
+     * providers and analyzer failures never fail the actual chapter translation.
+     */
+    private suspend fun updateBookMemory(
+        request: dev.mirutime.app.features.translation.domain.TranslationRequest,
+        translated: ChapterTranslationResult,
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+        chapterIndex: Int,
+    ) {
+        try {
+            val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
+            if (existing?.lastProcessedChapterIndex?.let { it >= chapterIndex } == true) return
+            val rawPatch = try {
+                withTimeout(MEMORY_ANALYSIS_TIMEOUT_MS) {
+                    engine.analyzeBookMemory(request, translated)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                MiruLog.e("translation", "book-memory analysis failed; translation remains valid", error)
+                null
+            }
+            val patch = rawPatch?.let(BookTranslationMemoryMerge::parse)
+            if (patch == null) {
+                advanceMemory(bookId, sourceLanguage, targetLanguage, chapterIndex)
+                return
+            }
+            val merged = BookTranslationMemoryMerge.merge(
+                existing = existing,
+                patch = patch,
+                bookId = bookId,
+                sourceLanguage = sourceLanguage,
+                targetLanguage = targetLanguage,
+                chapterIndex = chapterIndex,
+                now = now(),
+            )
+            store.saveTranslationMemory(merged)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            MiruLog.e("translation", "book-memory update failed; translation remains valid", error)
+            advanceMemory(bookId, sourceLanguage, targetLanguage, chapterIndex)
+        }
     }
 
     /**
@@ -360,6 +422,7 @@ class DownloadTranslationRunner(
     companion object {
         const val MAX_ATTEMPTS = 3
         const val DEFAULT_CHAPTER_DELAY_MS = 1_000L
+        const val MEMORY_ANALYSIS_TIMEOUT_MS = 90_000L
         private const val PAUSED = "PAUSED"
     }
 }
