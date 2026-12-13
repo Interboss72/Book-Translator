@@ -482,11 +482,7 @@ private suspend fun importLibraryBackupRows(
     // Book ids in a backup are database-local; remap them through the same
     // identity map as every other book-owned row. The language pair remains
     // part of the key, so memories for different translation directions never mix.
-    forEachPage(
-        pageSize,
-        BookTranslationMemoryEntity::bookId,
-        source::backupBookTranslationMemory,
-    ) { memory ->
+    forEachOffsetPage(pageSize, source::backupBookTranslationMemory) { memory ->
         val bookId = bookIds[memory.bookId] ?: return@forEachPage
         target.upsertBookTranslationMemory(memory.copy(bookId = bookId))
     }
