@@ -3,6 +3,7 @@ package dev.mirutime.app.features.reader.data
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import dev.mirutime.app.features.translation.data.ChapterTranslationConfig
 import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
+import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.app.features.translation.domain.TranslationRequest
 
 /**
@@ -18,6 +19,7 @@ import dev.mirutime.app.features.translation.domain.TranslationRequest
 internal class ChapterRetranslator(
     private val currentDocument: (bookUrl: String, chapterIndex: Int) -> ReaderDocument?,
     private val config: (bookUrl: String) -> ChapterTranslationConfig?,
+    private val memory: suspend (bookUrl: String, sourceLanguage: String, targetLanguage: String) -> BookTranslationMemoryEntity? = { _, _, _ -> null },
     private val submit: suspend (TranslationRequest) -> Boolean,
 ) {
     private val lock = Any()
@@ -36,7 +38,12 @@ internal class ChapterRetranslator(
             val chapterConfig = config(bookUrl) ?: return false
             val request = ChapterTranslationPlanner.request(document, chapterConfig)
                 ?: return false
-            return submit(request)
+            val source = request.source?.value ?: return submit(request)
+            val storedMemory = memory(bookUrl, source, request.target.value)
+            val contextualPrompt = ChapterTranslationPlanner.promptWithMemory(
+                request.prompt, storedMemory, request.provider,
+            )
+            return submit(request.copy(prompt = contextualPrompt))
         } finally {
             synchronized(lock) { running -= key }
         }
