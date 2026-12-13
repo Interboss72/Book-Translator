@@ -69,6 +69,12 @@ enum class TranslationScope {
 data class PromptSpec(
     val text: String,
     val version: String = "",
+    /**
+     * Provider-neutral book continuity notes. Kept separate from the user's
+     * prompt so the translator can append them without replacing its default
+     * JSON/id contract when [text] is blank.
+     */
+    val context: String? = null,
 )
 
 data class TranslationRevision(
