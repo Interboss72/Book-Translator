@@ -15,6 +15,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.security.MessageDigest
 import org.junit.Test
 
 class ChapterTranslationPlannerTest {
@@ -83,6 +84,17 @@ class ChapterTranslationPlannerTest {
             ChapterTranslationPlanner.promptHash(base),
             ChapterTranslationPlanner.promptHash(contextual),
         )
+    }
+
+    @Test
+    fun `empty prompt context preserves legacy cache identity`() {
+        val prompt = PromptSpec(text = "custom prompt", version = "v2")
+        val legacyText = "custom prompt\\u0000v2"
+        val expected = MessageDigest.getInstance("SHA-256")
+            .digest(legacyText.encodeToByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+        assertEquals(expected, ChapterTranslationPlanner.promptHash(prompt))
     }
 
     @Test
