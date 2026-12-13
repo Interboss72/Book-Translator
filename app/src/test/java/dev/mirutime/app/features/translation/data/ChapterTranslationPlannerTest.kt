@@ -1,6 +1,8 @@
 package dev.mirutime.app.features.translation.data
 
 import dev.mirutime.app.features.reader.document.BlockId
+import dev.mirutime.data.library.BookTranslationMemoryEntity
+import dev.mirutime.translator.PromptSpec
 import dev.mirutime.app.features.reader.document.BlockKind
 import dev.mirutime.app.features.reader.document.ReaderBlock
 import dev.mirutime.app.features.reader.document.ReaderDocument
@@ -54,6 +56,45 @@ class ChapterTranslationPlannerTest {
                 mode(provider = "NOT_A_PROVIDER"),
             ),
         )
+    }
+
+    @Test
+    fun `book memory is attached separately and changes the cache prompt identity`() {
+        val base = PromptSpec(text = "Preserve the author's voice.", version = "custom-v2")
+        val memory = BookTranslationMemoryEntity(
+            bookId = 7L,
+            sourceLanguage = "en",
+            targetLanguage = "ru",
+            summary = "Mara is searching for her brother.",
+            glossaryJson = """{"Mara":"Мара","North Gate":"Северные ворота"}""",
+            styleNotes = "Keep dialogue terse.",
+            updatedAt = 10L,
+        )
+
+        val contextual = ChapterTranslationPlanner.promptWithMemory(base, memory)
+
+        assertEquals(base.text, contextual?.text)
+        assertEquals(base.version, contextual?.version)
+        assertTrue(contextual?.context?.contains("Mara is searching") == true)
+        assertTrue(contextual?.context?.contains("North Gate") == true)
+        assertTrue(contextual?.context?.contains("Keep dialogue terse") == true)
+        assertNotEquals(
+            ChapterTranslationPlanner.promptHash(base),
+            ChapterTranslationPlanner.promptHash(contextual),
+        )
+    }
+
+    @Test
+    fun `empty book memory does not alter the configured prompt`() {
+        val base = PromptSpec(text = "Translate naturally.", version = "v1")
+        val memory = BookTranslationMemoryEntity(
+            bookId = 7L,
+            sourceLanguage = "en",
+            targetLanguage = "ru",
+            updatedAt = 10L,
+        )
+
+        assertEquals(base, ChapterTranslationPlanner.promptWithMemory(base, memory))
     }
 
     @Test
