@@ -1,5 +1,6 @@
 package dev.mirutime.app.features.translation.data
 
+import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.data.library.bookKeyUrl
 import dev.mirutime.app.features.reader.document.BlockKind
 import dev.mirutime.app.features.reader.document.ReaderBlock
@@ -62,10 +63,40 @@ object ChapterTranslationPlanner {
 
     /** Same identity RoomTranslationCache stores; one place, no drift. */
     fun promptHash(prompt: PromptSpec?): String {
-        val text = prompt?.text.orEmpty() + "\u0000" + prompt?.version.orEmpty()
+        val text = prompt?.text.orEmpty() + "\u0000" +
+            prompt?.version.orEmpty() + "\u0000" + prompt?.context.orEmpty()
         return java.security.MessageDigest.getInstance("SHA-256")
             .digest(text.encodeToByteArray())
             .joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Adds stored literary memory without replacing the user's prompt or the
+     * translator's default JSON contract. Provider/model are not involved.
+     */
+    fun promptWithMemory(
+        prompt: PromptSpec?,
+        memory: BookTranslationMemoryEntity?,
+    ): PromptSpec? {
+        if (memory == null) return prompt
+        val sections = buildList {
+            memory.summary.trim().takeIf { it.isNotEmpty() }?.let {
+                add("STORY SO FAR:\\n" + it.take(5_000))
+            }
+            memory.glossaryJson.trim().takeIf { it.isNotEmpty() && it != "{}" && it.length <= 8_000 }?.let {
+                add("GLOSSARY (source term -> established translation):\\n" + it)
+            }
+            memory.styleNotes.trim().takeIf { it.isNotEmpty() }?.let {
+                add("LITERARY STYLE NOTES:\\n" + it.take(2_500))
+            }
+        }
+        if (sections.isEmpty()) return prompt
+        val existing = prompt?.context?.trim().orEmpty()
+        val context = (listOf(existing) + sections).filter { it.isNotEmpty() }
+            .joinToString("\\n\\n")
+            .take(15_000)
+        return (prompt ?: PromptSpec(text = "", version = "book-memory-v1"))
+            .copy(context = context)
     }
 
     /** The active book config, or null when the pair/provider is not usable. */
