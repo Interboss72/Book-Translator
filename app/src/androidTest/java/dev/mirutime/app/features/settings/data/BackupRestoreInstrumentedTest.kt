@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mirutime.data.library.BookCoverEntity
 import dev.mirutime.data.library.BookEntity
+import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.data.library.ChapterBodyEntity
 import dev.mirutime.data.library.ChapterPageEntity
 import dev.mirutime.data.library.ChapterSeed
@@ -193,6 +194,102 @@ class BackupRestoreInstrumentedTest {
                 listOf("local://shared"),
                 liveRepo.searchBooks("shared").map { it.url },
             )
+        } finally {
+            live.close()
+        }
+    }
+
+
+    @Test
+    fun backupServiceZipRestoresBookTranslationMemoryWithRemappedBookId() = runBlocking {
+        val sourceDbFile = File(root, "memory-source.db")
+        val source = openRoom(sourceDbFile)
+        val sourceRepo = LibraryRepository(source.libraryDao())
+        val sourceBookId = sourceRepo.saveBook(book("local://memory-book", title = "Memory book"))
+        val expected = BookTranslationMemoryEntity(
+            bookId = sourceBookId,
+            sourceLanguage = "en",
+            targetLanguage = "ru",
+            summary = "A careful summary that must survive the ZIP round trip.",
+            glossaryJson = """{"warden":"смотритель","hearth":"очаг"}""",
+            styleNotes = "Keep dialogue natural and preserve restrained narration.",
+            lastProcessedChapterIndex = 17,
+            revision = 4,
+            updatedAt = 987654321L,
+        )
+        source.libraryDao().upsertBookTranslationMemory(expected)
+        source.close()
+
+        val filesDir = File(root, "backup-files").apply { mkdirs() }
+        val cacheDir = File(root, "backup-cache").apply { mkdirs() }
+        val backupService = BackupService(
+            databasePath = sourceDbFile,
+            filesDir = filesDir,
+            cacheDir = cacheDir,
+            appVersion = "instrumented-test",
+            localBooks = { emptyList() },
+            localCovers = { emptyList() },
+            settingsSnapshot = { PersistedSettings() },
+            pluginKvSnapshot = { PluginKvBackup() },
+            localSourcesSnapshot = { LocalSourcesBackup() },
+            snapshotDatabase = { target, _ ->
+                createDatabaseSnapshot(sourceDbFile.absolutePath, target.absolutePath)
+                DatabaseSnapshot(
+                    file = target,
+                    size = target.length(),
+                    sha256 = sha256Hex(target.readBytes()),
+                )
+            },
+            clock = { 123456789L },
+        )
+        val output = ByteArrayOutputStream()
+        val backupResult = backupService.createBackup(output)
+        assertTrue(backupResult.error, backupResult.success)
+        assertTrue("production BackupService must emit a ZIP", output.size() > 0)
+
+        val liveDbFile = File(root, "memory-live/mirutime.db")
+        liveDbFile.parentFile?.mkdirs()
+        val live = openRoom(liveDbFile)
+        try {
+            val liveRepo = LibraryRepository(live.libraryDao())
+            liveRepo.saveBook(book("local://already-here", title = "Existing"))
+            val settingsStore = SettingsStore(
+                SharedPreferencesKeyValueStore(
+                    context.getSharedPreferences("restore_memory", Context.MODE_PRIVATE)
+                        .also { it.edit().clear().commit() },
+                ),
+            )
+            val restoreFilesDir = File(root, "restore-files").apply { mkdirs() }
+            val restoreService = service(liveDbFile, settingsStore, live, restoreFilesDir)
+
+            val restored = restoreService.restore(output.toByteArray().inputStream())
+            assertTrue(restored.error, restored.applied)
+
+            val restoredBook = liveRepo.book("local://memory-book")
+            assertNotNull(restoredBook)
+            val restoredBookId = restoredBook!!.bookId
+            assertTrue("restore must remap the occupied source book id", restoredBookId != sourceBookId)
+
+            val restoredMemory = live.libraryDao().bookTranslationMemory(
+                restoredBookId,
+                "en",
+                "ru",
+            )
+            assertNotNull(restoredMemory)
+            assertEquals(expected.copy(bookId = restoredBookId), restoredMemory)
+
+            val repeated = restoreService.restore(output.toByteArray().inputStream())
+            assertTrue(repeated.error, repeated.applied)
+            assertEquals(
+                1,
+                live.libraryDao().backupBookTranslationMemory(0, 100)
+                    .count { it.bookId == restoredBookId && it.sourceLanguage == "en" && it.targetLanguage == "ru" },
+            )
+            assertEquals(expected.copy(bookId = restoredBookId), live.libraryDao().bookTranslationMemory(
+                restoredBookId,
+                "en",
+                "ru",
+            ))
         } finally {
             live.close()
         }
