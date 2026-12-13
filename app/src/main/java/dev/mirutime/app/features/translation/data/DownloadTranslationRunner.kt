@@ -6,9 +6,11 @@ import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.core.api.PluginError
+import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.data.library.ChapterTranslationEntity
 import dev.mirutime.data.library.ChapterTranslationQueueRow
 import dev.mirutime.data.library.libraryBookKey
+import dev.mirutime.translator.LanguageCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -66,7 +68,11 @@ class DownloadTranslationRunner(
         val source = config.mode.source
         val target = config.mode.target
         val provider = config.mode.provider
-        val promptHash = ChapterTranslationPlanner.promptHash(config.prompt)
+        val basePromptHash = ChapterTranslationPlanner.promptHash(config.prompt)
+        val memorySourceLanguage = runCatching {
+            LanguageCode.parse(source).value
+        }.getOrElse { "auto" }
+        val memoryTargetLanguage = LanguageCode.parse(target).value
         val pending = allRows
             .filter { it.status.equals(DownloadTranslationQueue.STATUS_PENDING, true) }
 
@@ -77,10 +83,22 @@ class DownloadTranslationRunner(
         var waiting = 0
         val rows = ArrayList(pending)
         for ((position, row) in rows.withIndex()) {
+            // Reload for every chapter so a future memory updater can persist
+            // changes between chapters without rebuilding the worker.
+            val memory = store.translationMemory(
+                bookId = bookId,
+                sourceLanguage = memorySourceLanguage,
+                targetLanguage = memoryTargetLanguage,
+            )
+            val contextualPrompt = ChapterTranslationPlanner.promptWithMemory(
+                prompt = config.prompt,
+                memory = memory,
+            )
+            val contextualPromptHash = ChapterTranslationPlanner.promptHash(contextualPrompt)
             val sameConfig = row.source == source &&
                 row.target == target &&
                 row.provider == provider &&
-                row.promptHash == promptHash &&
+                (row.promptHash == basePromptHash || row.promptHash == contextualPromptHash) &&
                 row.pipelineVersion == ChapterTranslationPlanner.PIPELINE_VERSION
             if (!sameConfig) {
                 // Settings changed without a new enqueue; the old intent can
@@ -126,7 +144,7 @@ class DownloadTranslationRunner(
                 bookUrl = libraryBookKey(book.installId, book.url),
                 chapterUrl = chapter.url,
                 html = html,
-                config = config,
+                config = config.copy(prompt = contextualPrompt),
             )
             if (request == null) {
                 // Nothing textual (image-only or empty parse); not an error and
@@ -140,7 +158,7 @@ class DownloadTranslationRunner(
                 source = source,
                 target = target,
                 provider = provider,
-                promptHash = promptHash,
+                promptHash = contextualPromptHash,
                 sourceHash = actualHash,
                 pipelineVersion = ChapterTranslationPlanner.PIPELINE_VERSION,
             )
@@ -149,16 +167,31 @@ class DownloadTranslationRunner(
                 store.blocks(exact.translationId).isNotEmpty()
             ) {
                 if (exact.translationId == row.translationId) {
-                    mark(row, DownloadTranslationQueue.STATUS_COMPLETE)
+                    mark(
+                        row,
+                        DownloadTranslationQueue.STATUS_COMPLETE,
+                        promptHash = contextualPromptHash,
+                    )
                 } else {
                     // A reader run already produced this exact cache entry.
                     store.delete(row.translationId)
                 }
+                advanceMemory(
+                    bookId = bookId,
+                    sourceLanguage = memorySourceLanguage,
+                    targetLanguage = memoryTargetLanguage,
+                    chapterIndex = chapter.idx,
+                )
                 cached++
                 continue
             }
             if (exact == null || exact.translationId == row.translationId) {
-                mark(row, DownloadTranslationQueue.STATUS_PENDING, sourceHash = actualHash)
+                mark(
+                    row,
+                    DownloadTranslationQueue.STATUS_PENDING,
+                    sourceHash = actualHash,
+                    promptHash = contextualPromptHash,
+                )
             }
             when (
                 val outcome = try {
@@ -201,6 +234,12 @@ class DownloadTranslationRunner(
                     if (exact != null && exact.translationId != row.translationId) {
                         store.delete(row.translationId)
                     }
+                    advanceMemory(
+                        bookId = bookId,
+                        sourceLanguage = memorySourceLanguage,
+                        targetLanguage = memoryTargetLanguage,
+                        chapterIndex = chapter.idx,
+                    )
                     translated++
                     if (position < rows.lastIndex) waitBetweenChapters()
                 }
@@ -243,8 +282,48 @@ class DownloadTranslationRunner(
         row: ChapterTranslationQueueRow,
         status: String,
         sourceHash: String? = null,
+        promptHash: String? = null,
     ) {
-        store.save(entity(row).copy(status = status, sourceHash = sourceHash ?: row.sourceHash, updatedAt = now()))
+        store.save(
+            entity(row).copy(
+                status = status,
+                sourceHash = sourceHash ?: row.sourceHash,
+                promptHash = promptHash ?: row.promptHash,
+                updatedAt = now(),
+            ),
+        )
+    }
+
+    /**
+     * Records which source chapter has been completed. Existing literary notes
+     * are preserved; this checkpoint never changes their content/revision.
+     */
+    private suspend fun advanceMemory(
+        bookId: Long,
+        sourceLanguage: String,
+        targetLanguage: String,
+        chapterIndex: Int,
+    ) {
+        try {
+            val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
+            if (existing?.lastProcessedChapterIndex?.let { it >= chapterIndex } == true) return
+            val memory = existing ?: BookTranslationMemoryEntity(
+                bookId = bookId,
+                sourceLanguage = sourceLanguage,
+                targetLanguage = targetLanguage,
+                updatedAt = now(),
+            )
+            store.saveTranslationMemory(
+                memory.copy(
+                    lastProcessedChapterIndex = chapterIndex,
+                    updatedAt = now(),
+                ),
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            MiruLog.e("translation", "book-memory checkpoint save failed", error)
+        }
     }
 
     private fun entity(row: ChapterTranslationQueueRow) = ChapterTranslationEntity(
