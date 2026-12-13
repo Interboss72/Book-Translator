@@ -495,10 +495,11 @@ private fun migrateV15ToV16(connection: SQLiteConnection) {
  */
 private fun updateRoomIdentity(connection: SQLiteConnection) {
     if (!connection.tableExists("room_master_table")) return
-    connection.exec(
-        "INSERT OR REPLACE INTO room_master_table (id, identity_hash) " +
-            "VALUES (42, '$V16_IDENTITY_HASH')",
-    )
+    // Remove the stale hash instead of guessing the compiler-generated v16
+    // value. Room validates the migrated schema on first open and writes its
+    // own current identity hash. This keeps backup migration tied to the
+    // exported schema without duplicating generated metadata here.
+    connection.exec("DELETE FROM room_master_table WHERE id = 42")
 }
 
 internal fun verifyRestoredDatabase(connection: SQLiteConnection, expectedVersion: Int) {
@@ -606,7 +607,6 @@ private const val V9_IDENTITY_HASH = "117dd4519b1602322a7e187aa9956185"
 private const val V10_IDENTITY_HASH = "5290005f22d81a551a46b9dd80932d07"
 private const val V11_IDENTITY_HASH = "a2fd3b84ea24a48d3ef9e35e589a2271"
 private const val V12_IDENTITY_HASH = "0eb1c3b620a09fa57dfa6c2adfb95bb0"
-private const val V16_IDENTITY_HASH = "PENDING_ROOM_SCHEMA_HASH"
 
 private val REQUIRED_V7_TABLES = listOf(
     "books",
