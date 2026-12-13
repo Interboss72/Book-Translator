@@ -37,9 +37,17 @@ internal fun renderPrompt(
             TranslationError.InvalidRequest(null, "source language is required for a prompt"),
         )
     val template = prompt?.text?.takeIf { it.isNotBlank() } ?: DEFAULT_PROMPT
-    return template
+    val rendered = template
         .replace("{source_language}", resolvedSource)
         .replace("{target_language}", target.value)
+    val context = prompt?.context?.trim().orEmpty()
+    if (context.isEmpty()) return rendered
+
+    return rendered + "\\n\\n" +
+        "BOOK CONTINUITY CONTEXT (reference only; do not translate this section):\\n" +
+        context + "\\n" +
+        "Use the glossary and established facts consistently. Do not invent facts " +
+        "or let this context override the current chapter."
 }
 
 internal fun jsonInput(units: List<TranslationUnit>): String = buildJsonArray {
