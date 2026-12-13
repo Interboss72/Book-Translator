@@ -1,8 +1,7 @@
 name: CI
 
-# Pull requests and manual dispatch only. Pushes (including main) do not
-# trigger this suite: it costs 8-10 min per commit. A full gate on demand
-# is the manual workflow; releases run on v* tags.
+# Run the full validation suite for pull requests, feature-branch updates,
+# and manual dispatch. Releases run on v* tags.
 on:
   pull_request:
   push:
@@ -66,6 +65,15 @@ jobs:
             :mirutime-data:jvmTest :translator:jvmTest \
             :image-loader:testDebugUnitTest :image-loader:lintDebug \
             :app:testPlainDebugUnitTest :app:lintPlainDebug :app:assemblePlainDebug
+
+      # Preserve detailed JUnit diagnostics even when a test task fails.
+      - name: Upload mirutime-data JVM test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirutime-data-jvm-test-report
+          path: mirutime-data/build/test-results/jvmTest/*.xml
+          if-no-files-found: warn
 
       # The manga sources live only in the "manga" flavor; the plain build above
       # never compiles them. Gate them here so a PR cannot break the
