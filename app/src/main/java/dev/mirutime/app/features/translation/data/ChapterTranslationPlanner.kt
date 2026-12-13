@@ -81,19 +81,19 @@ object ChapterTranslationPlanner {
         if (memory == null) return prompt
         val sections = buildList {
             memory.summary.trim().takeIf { it.isNotEmpty() }?.let {
-                add("STORY SO FAR:\\n" + it.take(5_000))
+                add("STORY SO FAR:\n" + it.take(5_000))
             }
             memory.glossaryJson.trim().takeIf { it.isNotEmpty() && it != "{}" && it.length <= 8_000 }?.let {
-                add("GLOSSARY (source term -> established translation):\\n" + it)
+                add("GLOSSARY (source term -> established translation):\n" + it)
             }
             memory.styleNotes.trim().takeIf { it.isNotEmpty() }?.let {
-                add("LITERARY STYLE NOTES:\\n" + it.take(2_500))
+                add("LITERARY STYLE NOTES:\n" + it.take(2_500))
             }
         }
         if (sections.isEmpty()) return prompt
         val existing = prompt?.context?.trim().orEmpty()
         val context = (listOf(existing) + sections).filter { it.isNotEmpty() }
-            .joinToString("\\n\\n")
+            .joinToString("\n\n")
             .take(15_000)
         return (prompt ?: PromptSpec(text = "", version = "book-memory-v1"))
             .copy(context = context)
