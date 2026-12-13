@@ -37,8 +37,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: BOOK TRANSLATOR v0.1.0
+          tag_name: v0.2.0
+          name: BOOK TRANSLATOR v0.2.0
           files: app/build/outputs/apk/plain/debug/app-plain-debug.apk
           overwrite_files: true
           fail_on_unmatched_files: true
