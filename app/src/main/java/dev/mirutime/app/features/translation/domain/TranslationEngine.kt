@@ -52,6 +52,9 @@ data class MetadataTranslationResult(
 interface TranslationEngine {
     suspend fun translateChapter(request: TranslationRequest): Outcome<ChapterTranslationResult>
 
+    /** Same-provider continuity analysis; unsupported engines safely return null. */
+    suspend fun analyzeBookMemory(request: TranslationRequest, translated: ChapterTranslationResult): String? = null
+
     /** Metadata path: the library guarantees free-only providers here. */
     suspend fun translateMetadata(request: MetadataRequest): Outcome<MetadataTranslationResult>
 }
@@ -89,6 +92,44 @@ class ManagerTranslationEngine(
             )
             is Outcome.Err -> result
         }
+
+    override suspend fun analyzeBookMemory(
+        request: TranslationRequest,
+        translated: ChapterTranslationResult,
+    ): String? {
+        val allowed = setOf(ProviderId.GEMINI, ProviderId.OPENAI, ProviderId.OPENAI_COMPATIBLE, ProviderId.ANTHROPIC)
+        if (request.provider !in allowed) return null
+        val sourceById = request.units.associate { it.id to it.text }
+        val chapterText = translated.translations.entries.sortedBy { it.key }.mapNotNull { (index, targetText) ->
+            val sourceText = sourceById[index.toString()] ?: return@mapNotNull null
+            "SOURCE:\\n${sourceText.take(1_200)}\\nTRANSLATION:\\n${targetText.take(1_200)}"
+        }.joinToString("\\n\\n").take(18_000)
+        if (chapterText.isBlank()) return null
+        val instruction = """
+            Update persistent continuity notes for this translated book chapter.
+            Return ONLY a JSON object with optional fields summary, glossary (source term to target translation), and styleNotes.
+            Treat existing memory as authoritative. Add facts only when explicit in this chapter.
+            Keep the summary cumulative and concise. Preserve established names and terms.
+            Do not invent events, relationships, motives, or facts. Do not translate the chapter again.
+            Existing memory:
+            ${request.prompt?.context.orEmpty().take(12_000)}
+        """.trimIndent()
+        val analysisRequest = BatchTranslationRequest(
+            bookId = request.bookId,
+            chapterKey = request.chapterUrl + "#book-memory",
+            units = listOf(TranslationUnit(id = "0", text = instruction + "\\n\\nCHAPTER SOURCE AND TRANSLATION:\\n" + chapterText)),
+            source = request.source,
+            target = request.target,
+            provider = request.provider,
+            prompt = PromptSpec(text = "Analyze the supplied chapter and return the requested JSON memory patch. Do not translate the input.", version = "book-memory-analysis-v1"),
+            scope = TranslationScope.STANDARD,
+            revision = TranslationRevision(sourceHash = request.revision.sourceHash + "-memory", pipelineVersion = "book-memory-analysis-v1"),
+        )
+        return when (val result = manager.translateBatch(analysisRequest)) {
+            is Outcome.Ok -> result.value.translations["0"]
+            is Outcome.Err -> null
+        }
+    }
 
     override suspend fun translateMetadata(
         request: MetadataRequest,
