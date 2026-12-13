@@ -88,7 +88,7 @@ object ChapterTranslationPlanner {
         memory: BookTranslationMemoryEntity?,
         provider: ProviderId?,
     ): PromptSpec? {
-        if (memory == null || provider !in ContextAwareProviders) return prompt
+        if (memory == null || provider == null || provider !in ContextAwareProviders) return prompt
         val sections = buildList {
             memory.summary.trim().takeIf { it.isNotEmpty() }?.let {
                 add("STORY SO FAR:\n" + it.take(5_000))
