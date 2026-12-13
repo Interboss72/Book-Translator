@@ -142,8 +142,11 @@ class ReaderGraph(
                 }
             },
             memory = { bookUrl, source, target ->
-                val bookId = libraryRepository?.book(bookUrl)?.bookId
-                bookId?.let { id -> libraryRepository.bookTranslationMemory(id, source, target) }
+                libraryRepository?.let { repo ->
+                    repo.book(bookUrl)?.let { book ->
+                        repo.bookTranslationMemory(book.bookId, source, target)
+                    }
+                }
             },
             submit = { request -> translations.submitForced(request) },
         ),
