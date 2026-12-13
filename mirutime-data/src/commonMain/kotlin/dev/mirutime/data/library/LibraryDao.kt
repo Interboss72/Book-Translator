@@ -1865,6 +1865,12 @@ interface LibraryDao {
     suspend fun backupBookTranslations(afterId: Long, limit: Int): List<BookTranslationEntity>
 
     @Query(
+        "SELECT * FROM book_translation_memory " +
+            "WHERE bookId > :afterId ORDER BY bookId, sourceLanguage, targetLanguage LIMIT :limit",
+    )
+    suspend fun backupBookTranslationMemory(afterId: Long, limit: Int): List<BookTranslationMemoryEntity>
+
+    @Query(
         "SELECT * FROM tts_chunks ORDER BY chapterId, blockIndex, sentenceIndex " +
             "LIMIT :limit OFFSET :offset",
     )
