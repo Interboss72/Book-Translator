@@ -66,6 +66,15 @@ jobs:
             :image-loader:testDebugUnitTest :image-loader:lintDebug \
             :app:testPlainDebugUnitTest :app:lintPlainDebug :app:assemblePlainDebug
 
+      # Make the exact plain reader build available for hands-on translation testing.
+      - name: Upload plain debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Book-Translator-v0.2.0-test
+          path: app/build/outputs/apk/plain/debug/app-plain-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
       # Preserve detailed JUnit diagnostics even when a test task fails.
       - name: Upload mirutime-data JVM test report
         if: always()
