@@ -89,6 +89,10 @@ object LibraryMigrations {
         migrateV15ToV16(connection)
     }
 
+    val MIGRATION_16_17: Migration = Migration(16, 17) { connection ->
+        migrateV16ToV17(connection)
+    }
+
     val ALL: Array<Migration> =
         arrayOf(
             MIGRATION_6_7,
@@ -101,6 +105,7 @@ object LibraryMigrations {
             MIGRATION_13_14,
             MIGRATION_14_15,
             MIGRATION_15_16,
+            MIGRATION_16_17,
         )
 }
 
@@ -189,6 +194,7 @@ private fun migrateBackupSteps(connection: SQLiteConnection, fromVersion: Int) {
     if (fromVersion < 14) migrateV13ToV14(connection)
     if (fromVersion < 15) migrateV14ToV15(connection)
     if (fromVersion < 16) migrateV15ToV16(connection)
+    if (fromVersion < 17) migrateV16ToV17(connection)
 }
 
 private fun migrateV6ToV7(connection: SQLiteConnection) {
@@ -488,8 +494,40 @@ private fun migrateV15ToV16(connection: SQLiteConnection) {
 }
 
 /**
+ * v17 stores replaceable chapter-local patches. Existing aggregate memory is
+ * copied to a reserved legacy row so established context is retained.
+ */
+private fun migrateV16ToV17(connection: SQLiteConnection) {
+    connection.exec(
+        "CREATE TABLE IF NOT EXISTS chapter_translation_memory (" +
+            "bookId INTEGER NOT NULL, chapterKey TEXT NOT NULL, chapterId INTEGER, " +
+            "chapterIndex INTEGER NOT NULL, sourceLanguage TEXT NOT NULL, targetLanguage TEXT NOT NULL, " +
+            "sourceHash TEXT NOT NULL, translationHash TEXT NOT NULL, summary TEXT NOT NULL, " +
+            "glossaryJson TEXT NOT NULL, styleNotes TEXT NOT NULL, updatedAt INTEGER NOT NULL, " +
+            "PRIMARY KEY(bookId, chapterKey, sourceLanguage, targetLanguage), " +
+            "FOREIGN KEY(bookId) REFERENCES books(bookId) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+            "FOREIGN KEY(chapterId) REFERENCES chapters(chapterId) ON UPDATE NO ACTION ON DELETE CASCADE)",
+    )
+    connection.exec(
+        "CREATE INDEX IF NOT EXISTS index_chapter_translation_memory_bookId_sourceLanguage_targetLanguage_chapterIndex " +
+            "ON chapter_translation_memory (bookId, sourceLanguage, targetLanguage, chapterIndex)",
+    )
+    connection.exec(
+        "CREATE INDEX IF NOT EXISTS index_chapter_translation_memory_chapterId " +
+            "ON chapter_translation_memory (chapterId)",
+    )
+    connection.exec(
+        "INSERT OR IGNORE INTO chapter_translation_memory " +
+            "(bookId, chapterKey, chapterId, chapterIndex, sourceLanguage, targetLanguage, " +
+            "sourceHash, translationHash, summary, glossaryJson, styleNotes, updatedAt) " +
+            "SELECT bookId, '__legacy__', NULL, -1, sourceLanguage, targetLanguage, " +
+            "'legacy', 'legacy', summary, glossaryJson, styleNotes, updatedAt FROM book_translation_memory",
+    )
+}
+
+/**
  * A staged backup has been migrated outside Room. Remove its stale identity
- * row so Room validates the complete v16 schema and writes the compiler-
+ * row so Room validates the complete current schema and writes the compiler-
  * generated identity hash when the restored database is first opened.
  */
 private fun updateRoomIdentity(connection: SQLiteConnection) {
@@ -596,6 +634,9 @@ internal fun verifyRestoredDatabase(connection: SQLiteConnection, expectedVersio
     REQUIRED_V16_TABLES.forEach { table ->
         if (!connection.tableExists(table)) error("Migrated database is missing table $table")
     }
+    REQUIRED_V17_TABLES.forEach { table ->
+        if (!connection.tableExists(table)) error("Migrated database is missing table $table")
+    }
     REQUIRED_V15_COLUMNS.forEach { (table, columns) ->
         val actual = connection.columns(table)
         columns.forEach { column ->
@@ -678,6 +719,7 @@ private val REQUIRED_V14_COLUMNS = mapOf(
 )
 
 private val REQUIRED_V16_TABLES = listOf("book_translation_memory")
+private val REQUIRED_V17_TABLES = listOf("chapter_translation_memory")
 
 private val REQUIRED_V15_COLUMNS = mapOf(
     "book_translations" to listOf("genresJson", "genresSourceJson"),

@@ -723,3 +723,30 @@ data class BookTranslationMemoryEntity(
     @ColumnInfo(defaultValue = "1") val revision: Int = 1,
     val updatedAt: Long,
 )
+
+@Entity(
+    tableName = "chapter_translation_memory",
+    primaryKeys = ["bookId", "chapterKey", "sourceLanguage", "targetLanguage"],
+    foreignKeys = [
+        ForeignKey(entity = BookEntity::class, parentColumns = ["bookId"], childColumns = ["bookId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = ChapterEntity::class, parentColumns = ["chapterId"], childColumns = ["chapterId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [
+        Index(value = ["bookId", "sourceLanguage", "targetLanguage", "chapterIndex"]),
+        Index("chapterId"),
+    ],
+)
+data class ChapterTranslationMemoryEntity(
+    val bookId: Long,
+    val chapterKey: String,
+    val chapterId: Long?,
+    val chapterIndex: Int,
+    val sourceLanguage: String,
+    val targetLanguage: String,
+    val sourceHash: String,
+    val translationHash: String,
+    val summary: String,
+    val glossaryJson: String,
+    val styleNotes: String,
+    val updatedAt: Long,
+)

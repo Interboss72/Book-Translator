@@ -1870,6 +1870,9 @@ interface LibraryDao {
     )
     suspend fun backupBookTranslationMemory(offset: Int, limit: Int): List<BookTranslationMemoryEntity>
 
+    @Query("SELECT * FROM chapter_translation_memory ORDER BY bookId, chapterIndex, chapterKey, sourceLanguage, targetLanguage LIMIT :limit OFFSET :offset")
+    suspend fun backupChapterTranslationMemory(offset: Int, limit: Int): List<ChapterTranslationMemoryEntity>
+
     @Query(
         "SELECT * FROM tts_chunks ORDER BY chapterId, blockIndex, sentenceIndex " +
             "LIMIT :limit OFFSET :offset",
@@ -2078,6 +2081,24 @@ interface LibraryDao {
         sourceLanguage: String,
         targetLanguage: String,
     ): Int
+
+    @Query("SELECT * FROM chapter_translation_memory WHERE bookId = :bookId AND chapterId = :chapterId AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage LIMIT 1")
+    suspend fun chapterTranslationMemory(bookId: Long, chapterId: Long, sourceLanguage: String, targetLanguage: String): ChapterTranslationMemoryEntity?
+
+    @Query("SELECT * FROM chapter_translation_memory WHERE bookId = :bookId AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage ORDER BY chapterIndex, chapterKey")
+    suspend fun chapterTranslationMemories(bookId: Long, sourceLanguage: String, targetLanguage: String): List<ChapterTranslationMemoryEntity>
+
+    @Query("SELECT COUNT(*) FROM chapters WHERE bookId = :bookId AND removedAt IS NULL")
+    suspend fun activeChapterCount(bookId: Long): Int
+
+    @Upsert
+    suspend fun upsertChapterTranslationMemory(memory: ChapterTranslationMemoryEntity)
+
+    @Transaction
+    suspend fun saveChapterAndBookTranslationMemory(chapterMemory: ChapterTranslationMemoryEntity, bookMemory: BookTranslationMemoryEntity) {
+        upsertChapterTranslationMemory(chapterMemory)
+        upsertBookTranslationMemory(bookMemory)
+    }
 
 }
 

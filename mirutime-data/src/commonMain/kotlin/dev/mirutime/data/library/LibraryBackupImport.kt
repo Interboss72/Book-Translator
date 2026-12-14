@@ -486,6 +486,14 @@ private suspend fun importLibraryBackupRows(
         val bookId = bookIds[memory.bookId] ?: return@forEachOffsetPage
         target.upsertBookTranslationMemory(memory.copy(bookId = bookId))
     }
+    forEachOffsetPage(pageSize, source::backupChapterTranslationMemory) { memory ->
+        val bookId = bookIds[memory.bookId] ?: return@forEachOffsetPage
+        val chapterId = memory.chapterId?.let { chapterIds[it] }
+            ?: if (memory.chapterId == null) null else return@forEachOffsetPage
+        target.upsertChapterTranslationMemory(
+            memory.copy(bookId = bookId, chapterId = chapterId, chapterKey = chapterId?.toString() ?: memory.chapterKey),
+        )
+    }
 
     var ttsCount = 0
     forEachOffsetPage(pageSize, source::backupTtsChunks) { chunk ->

@@ -122,6 +122,17 @@ class LibraryRepository(
     suspend fun saveBookTranslationMemory(memory: BookTranslationMemoryEntity) =
         dao.upsertBookTranslationMemory(memory)
 
+    suspend fun chapterTranslationMemory(bookId: Long, chapterId: Long, sourceLanguage: String, targetLanguage: String): ChapterTranslationMemoryEntity? =
+        dao.chapterTranslationMemory(bookId, chapterId, sourceLanguage, targetLanguage)
+
+    suspend fun chapterTranslationMemories(bookId: Long, sourceLanguage: String, targetLanguage: String): List<ChapterTranslationMemoryEntity> =
+        dao.chapterTranslationMemories(bookId, sourceLanguage, targetLanguage)
+
+    suspend fun activeChapterCount(bookId: Long): Int = dao.activeChapterCount(bookId)
+
+    suspend fun saveChapterAndBookTranslationMemory(chapterMemory: ChapterTranslationMemoryEntity, bookMemory: BookTranslationMemoryEntity) =
+        dao.saveChapterAndBookTranslationMemory(chapterMemory, bookMemory)
+
     suspend fun deleteBookTranslationMemory(
         bookId: Long,
         sourceLanguage: String,
