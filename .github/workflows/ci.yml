@@ -45,7 +45,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :mirutime-data:kspKotlinJvm
 
-      - name: Export Room v16 schema for review
+      - name: Export Room v17 schema for review
         uses: actions/upload-artifact@v4
         with:
           name: room-schema-v17

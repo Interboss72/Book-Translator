@@ -957,6 +957,7 @@ class LibraryMigrationTest {
 
         // A genuine v15 database has no translation-memory table or rows.
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            connection.exec("DROP TABLE chapter_translation_memory")
             connection.exec("DROP TABLE book_translation_memory")
             connection.exec("PRAGMA user_version = 15")
             connection.exec("UPDATE room_master_table SET identity_hash = 'eda5efe50696938c4593af4313d3ee3e' WHERE id = 42")
@@ -964,7 +965,7 @@ class LibraryMigrationTest {
 
         migrateBackupDatabase(file.absolutePath, fromVersion = 15)
 
-        // The v15 -> v16 migration creates an empty table. Then verify that
+        // The v15 -> v17 migration creates the memory tables. Then verify that
         // newly stored memory survives closing and reopening the restored DB.
         val restored = buildLibraryDatabase(libraryDatabaseBuilder(file))
         try {

@@ -322,8 +322,14 @@ class LibraryBackupImportTest {
         )
 
         val target = openRoom()
-        // Occupy the first target id so the imported book must be remapped.
-        LibraryRepository(target.libraryDao()).saveBook(book("https://t/existing"))
+        // Occupy the first book and chapter ids so both imported identities must be remapped.
+        val targetRepository = LibraryRepository(target.libraryDao())
+        val existingBook = targetRepository.saveBook(book("https://t/existing"))
+        targetRepository.replaceChapters(
+            existingBook,
+            listOf(ChapterSeed(1, "https://t/existing/1", "Existing")),
+            at = 1L,
+        )
         target.importLibraryBackup(source.libraryDao(), pageSize = 1)
 
         val imported = assertNotNull(target.libraryDao().bookByInstallAndUrl("local-books", "https://s/memory"))
