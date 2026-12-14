@@ -5,6 +5,7 @@ import android.net.Uri
 import dev.mirutime.app.features.settings.data.AppSettings
 import dev.mirutime.app.features.settings.ui.TranslationProviderOption
 import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
+import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.app.features.translation.data.MetadataTranslationController
 import dev.mirutime.app.features.translation.data.ReaderChaptersJob
 import dev.mirutime.app.features.translation.data.TranslationController
@@ -82,7 +83,23 @@ internal class AppReaderTranslationPort(
     private val retranslator: ChapterRetranslator,
     private val scope: CoroutineScope,
     private val context: Context,
+    private val memory: suspend (bookUrl: String, sourceLanguage: String, targetLanguage: String) -> BookTranslationMemoryEntity? = { _, _, _ -> null },
 ) : ReaderTranslationPort {
+    private val memorySnapshot = java.util.concurrent.ConcurrentHashMap<String, BookTranslationMemoryEntity>()
+    private fun memoryKey(bookUrl: String, source: String, target: String) = "$bookUrl\u0000$source\u0000$target"
+    private suspend fun contextualRequest(request: dev.mirutime.app.features.translation.domain.TranslationRequest): dev.mirutime.app.features.translation.domain.TranslationRequest {
+        val source = request.source?.value ?: return request
+        val key = memoryKey(request.bookUrl, source, request.target.value)
+        val stored = memory(request.bookUrl, source, request.target.value)
+        if (stored == null) memorySnapshot.remove(key) else memorySnapshot[key] = stored
+        val prompt = ChapterTranslationPlanner.promptWithMemory(request.prompt, stored, request.provider)
+        return if (prompt == request.prompt) request else request.copy(prompt = prompt)
+    }
+    private fun snapshotPrompt(bookUrl: String, prompt: dev.mirutime.translator.PromptSpec?, source: String?, target: String, provider: dev.mirutime.translator.ProviderId?): dev.mirutime.translator.PromptSpec? {
+        if (source == null || provider == null) return prompt
+        return ChapterTranslationPlanner.promptWithMemory(prompt, memorySnapshot[memoryKey(bookUrl, source, target)], provider)
+    }
+
     override val state: StateFlow<Map<String, ReaderChapterTranslation>> =
         // Rule edits must reach the translated text immediately, not on the
         // next controller emission: the revision is a second input.
@@ -157,7 +174,7 @@ internal class AppReaderTranslationPort(
                 request == null -> "no-request"
                 else -> null
             }
-            if (request != null) submit = { controller.submit(request) }
+            if (request != null) submit = { scope.launch { controller.submit(contextualRequest(request)) } }
         }
         submit?.invoke()
         MiruLog.event(
@@ -169,28 +186,38 @@ internal class AppReaderTranslationPort(
         )
     }
 
-    override suspend fun retranslateChapter(bookUrl: String, chapterIndex: Int): Boolean =
-        retranslator.retranslate(bookUrl, chapterIndex)
+    override suspend fun retranslateChapter(bookUrl: String, chapterIndex: Int): Boolean {
+        val mode = activeTranslationMode(bookUrl)
+        val source = mode?.source
+        val target = mode?.target
+        if (source != null && target != null) {
+            val key = memoryKey(bookUrl, source, target)
+            memory(bookUrl, source, target)?.let { memorySnapshot[key] = it } ?: memorySnapshot.remove(key)
+        }
+        return retranslator.retranslate(bookUrl, chapterIndex)
+    }
 
     override fun chapterConfigKey(bookUrl: String, document: ReaderDocument): String? {
         if (!isTranslatable(document)) return null
         val mode = activeTranslationMode(bookUrl) ?: return null
         val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return null
         val request = ChapterTranslationPlanner.request(document, config) ?: return null
-        return translationConfigKey(request)
+        val prompt = snapshotPrompt(bookUrl, request.prompt, request.source?.value, request.target.value, request.provider)
+        return translationConfigKey(if (prompt == request.prompt) request else request.copy(prompt = prompt))
     }
 
     override fun promptKey(bookUrl: String): String {
         val mode = activeTranslationMode(bookUrl) ?: return ""
         val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return ""
-        return ChapterTranslationPlanner.promptHash(config.prompt)
+        val prompt = snapshotPrompt(bookUrl, config.prompt, mode.source, mode.target, dev.mirutime.translator.ProviderId.from(mode.provider))
+        return ChapterTranslationPlanner.promptHash(prompt)
     }
 
     override suspend fun preloadChapter(bookUrl: String, document: ReaderDocument) {
         if (!isTranslatable(document)) return
         val mode = activeTranslationMode(bookUrl) ?: return
         val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return
-        ChapterTranslationPlanner.request(document, config)?.let { controller.preload(it) }
+        ChapterTranslationPlanner.request(document, config)?.let { controller.preload(contextualRequest(it)) }
     }
 
     override fun forget(chapterUrls: Collection<String>) = controller.forget(chapterUrls)

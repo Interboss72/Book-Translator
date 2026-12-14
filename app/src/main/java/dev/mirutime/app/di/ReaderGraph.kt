@@ -44,6 +44,7 @@ import dev.mirutime.app.features.translation.data.activeTranslationMode
 import dev.mirutime.app.features.translation.data.RoomMetadataTranslationStore
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
 import dev.mirutime.app.features.translation.data.TranslationController
+import dev.mirutime.app.features.translation.data.ReaderBookTranslationMemoryUpdater
 import dev.mirutime.app.features.translation.domain.ManagerTranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.data.library.LibraryRepository
@@ -125,7 +126,13 @@ class ReaderGraph(
 
     val translationEngine: TranslationEngine = ManagerTranslationEngine { translationGraph.manager }
     private val translationCache = libraryRepository?.let(::RoomTranslationCache)
-    val translations = TranslationController(translationEngine, dataScope, translationCache)
+    private val bookMemoryUpdater = libraryRepository?.let { ReaderBookTranslationMemoryUpdater(it, translationEngine) }
+    val translations = TranslationController(
+        engine = translationEngine,
+        scope = dataScope,
+        cache = translationCache,
+        onTranslationSaved = { request, translated -> bookMemoryUpdater?.update(request, translated) },
+    )
     val metadataTranslations = MetadataTranslationController(
         engine = translationEngine,
         scope = dataScope,
@@ -152,6 +159,11 @@ class ReaderGraph(
         ),
         scope = dataScope,
         context = appContext,
+        memory = { bookUrl, source, target ->
+            libraryRepository?.let { repo ->
+                repo.book(bookUrl)?.let { book -> repo.bookTranslationMemory(book.bookId, source, target) }
+            }
+        },
     )
     val sessionTracker = newSessionTracker(ReadingSessionTracker.KIND_READING)
     override val ttsSessionTracker = newSessionTracker(ReadingSessionTracker.KIND_TTS)

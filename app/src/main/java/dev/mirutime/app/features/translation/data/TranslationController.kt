@@ -50,6 +50,7 @@ class TranslationController(
     private val scope: CoroutineScope,
     private val cache: ChapterTranslationCache? = null,
     private val chapterTimeout: Duration = DefaultChapterTimeout,
+    private val onTranslationSaved: suspend (TranslationRequest, ChapterTranslationResult) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow<Map<String, ChapterTranslation>>(emptyMap())
     val state: StateFlow<Map<String, ChapterTranslation>> = _state.asStateFlow()
@@ -448,6 +449,14 @@ class TranslationController(
                                 bookUrl = request.bookUrl,
                             ))
                         }
+                    }
+                    try {
+                        withTimeout(30.seconds) { onTranslationSaved(request, outcome.value) }
+                    } catch (cancellation: CancellationException) {
+                        if (!currentCoroutineContext().isActive) throw cancellation
+                        MiruLog.w("translation", "book-memory update cancelled")
+                    } catch (error: Exception) {
+                        MiruLog.e("translation", "book-memory update failed; translation remains valid", error)
                     }
                     entry.outcome?.complete(true)
                 }
