@@ -2085,7 +2085,14 @@ interface LibraryDao {
     @Query("SELECT * FROM chapter_translation_memory WHERE bookId = :bookId AND chapterId = :chapterId AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage LIMIT 1")
     suspend fun chapterTranslationMemory(bookId: Long, chapterId: Long, sourceLanguage: String, targetLanguage: String): ChapterTranslationMemoryEntity?
 
-    @Query("SELECT * FROM chapter_translation_memory WHERE bookId = :bookId AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage ORDER BY chapterIndex, chapterKey")
+    @Query(
+        "SELECT memory.* FROM chapter_translation_memory AS memory " +
+            "LEFT JOIN chapters AS chapter ON chapter.chapterId = memory.chapterId " +
+            "WHERE memory.bookId = :bookId AND memory.sourceLanguage = :sourceLanguage " +
+            "AND memory.targetLanguage = :targetLanguage " +
+            "AND (memory.chapterId IS NULL OR chapter.removedAt IS NULL) " +
+            "ORDER BY memory.chapterIndex, memory.chapterKey",
+    )
     suspend fun chapterTranslationMemories(bookId: Long, sourceLanguage: String, targetLanguage: String): List<ChapterTranslationMemoryEntity>
 
     @Query("SELECT COUNT(*) FROM chapters WHERE bookId = :bookId AND removedAt IS NULL")

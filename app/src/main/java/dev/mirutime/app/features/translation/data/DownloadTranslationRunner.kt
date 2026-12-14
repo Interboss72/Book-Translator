@@ -330,7 +330,7 @@ class DownloadTranslationRunner(
                 val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
                 val previousChapter = store.chapterTranslationMemory(bookId, chapterId, sourceLanguage, targetLanguage)
                 val translationHash = BookTranslationMemoryMerge.translationHash(translated.translations)
-                if (previousChapter?.sourceHash == request.revision.sourceHash && previousChapter.translationHash == translationHash) return@withLock
+                if (previousChapter?.sourceHash == request.revision.sourceHash && previousChapter.translationHash == translationHash && previousChapter.chapterIndex == chapterIndex) return@withLock
                 val analysisRequest = memoryAnalysisRequest(request, existing)
                 val patch = try {
                     withTimeout(MEMORY_ANALYSIS_TIMEOUT_MS) {

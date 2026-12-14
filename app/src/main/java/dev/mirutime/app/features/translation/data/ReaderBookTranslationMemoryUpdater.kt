@@ -22,7 +22,7 @@ internal class ReaderBookTranslationMemoryUpdater(
             val existing = library.bookTranslationMemory(book.bookId, source, target)
             val previous = library.chapterTranslationMemory(book.bookId, chapter.chapterId, source, target)
             val hash = BookTranslationMemoryMerge.translationHash(translated.translations)
-            if (previous?.sourceHash == request.revision.sourceHash && previous.translationHash == hash) return@withLock
+            if (previous?.sourceHash == request.revision.sourceHash && previous.translationHash == hash && previous.chapterIndex == chapter.idx) return@withLock
             val patch = try {
                 engine.analyzeBookMemory(memoryAnalysisRequest(request, existing), translated)?.let(BookTranslationMemoryMerge::parse)
             } catch (error: kotlinx.coroutines.CancellationException) {

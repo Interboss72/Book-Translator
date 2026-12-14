@@ -271,7 +271,29 @@ class LibraryBackupImportTest {
     @Test
     fun `restore remaps book translation memory for every language pair`() = runTest {
         val source = openRoom()
-        val sourceBook = LibraryRepository(source.libraryDao()).saveBook(book("https://s/memory"))
+        val sourceRepo = LibraryRepository(source.libraryDao())
+        val sourceBook = sourceRepo.saveBook(book("https://s/memory"))
+        val sourceChapter = sourceRepo.replaceChapters(
+            sourceBook,
+            listOf(ChapterSeed(1, "https://s/memory/1", "One")),
+            at = 1L,
+        ).single()
+        source.libraryDao().upsertChapterTranslationMemory(
+            ChapterTranslationMemoryEntity(
+                bookId = sourceBook,
+                chapterKey = sourceChapter.chapterId.toString(),
+                chapterId = sourceChapter.chapterId,
+                chapterIndex = 1,
+                sourceLanguage = "en",
+                targetLanguage = "ru",
+                sourceHash = "source-v1",
+                translationHash = "translation-v1",
+                summary = "Chapter one patch.",
+                glossaryJson = """{"Mira":"Мира"}""",
+                styleNotes = "Keep names.",
+                updatedAt = 41L,
+            ),
+        )
         source.libraryDao().upsertBookTranslationMemory(
             BookTranslationMemoryEntity(
                 bookId = sourceBook,
@@ -316,6 +338,15 @@ class LibraryBackupImportTest {
         assertEquals("{\"Mira\":\"Міра\"}", uk.glossaryJson)
         assertEquals("Preserve names.", uk.styleNotes)
         assertEquals(2, uk.lastProcessedChapterIndex)
+        val importedChapter = assertNotNull(target.libraryDao().chapterByUrl(imported.bookId, "https://s/memory/1"))
+        val chapterMemory = assertNotNull(
+            target.libraryDao().chapterTranslationMemory(imported.bookId, importedChapter.chapterId, "en", "ru"),
+        )
+        assertNotEquals(sourceChapter.chapterId, chapterMemory.chapterId)
+        assertEquals(importedChapter.chapterId.toString(), chapterMemory.chapterKey)
+        assertEquals(1, chapterMemory.chapterIndex)
+        assertEquals("Chapter one patch.", chapterMemory.summary)
+        assertEquals("translation-v1", chapterMemory.translationHash)
     }
 
     @Test

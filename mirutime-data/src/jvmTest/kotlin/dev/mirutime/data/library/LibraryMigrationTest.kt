@@ -91,7 +91,7 @@ class LibraryMigrationTest {
         val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
         try {
             val repository = LibraryRepository(migrated.libraryDao())
-            assertEquals(16, LibrarySchemaVersion)
+            assertEquals(17, LibrarySchemaVersion)
             assertEquals("https://migrate.test/book", repository.book(bookId)?.url)
             assertEquals(chapterId, repository.chapters(bookId).single().chapterId)
 
@@ -946,7 +946,7 @@ class LibraryMigrationTest {
 
 
     @Test
-    fun migration15To16CreatesMemoryAndBackupRestoreKeepsIt() = runTest {
+    fun migration15To17CreatesMemoryAndBackupRestoreKeepsIt() = runTest {
         val file = File(tempDir(), "backup-v15-memory.db")
         val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
         val bookId = try {
@@ -1000,9 +1000,56 @@ class LibraryMigrationTest {
         }
 
         BundledSQLiteDriver().open(file.absolutePath).use { connection ->
-            assertEquals(16, connection.long("PRAGMA user_version").toInt())
+            assertEquals(17, connection.long("PRAGMA user_version").toInt())
             assertTrue(connection.columns("book_translation_memory").contains("glossaryJson"))
             assertEquals(1, connection.long("SELECT COUNT(*) FROM book_translation_memory").toInt())
+        }
+    }
+
+    @Test
+    fun migration16To17BackfillsExistingMemoryIntoLegacyChapterRow() = runTest {
+        val file = File(tempDir(), "migration-v16-memory.db")
+        val created = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        val bookId = try {
+            val repository = LibraryRepository(created.libraryDao())
+            val id = repository.saveBook(book("https://memory-v16.test/book"))
+            repository.saveBookTranslationMemory(
+                BookTranslationMemoryEntity(
+                    bookId = id, sourceLanguage = "en", targetLanguage = "ru",
+                    summary = "Legacy story context.", glossaryJson = """{"Mira":"Мира"}""",
+                    styleNotes = "Preserve names.", lastProcessedChapterIndex = 12,
+                    revision = 4, updatedAt = 500L,
+                ),
+            )
+            id
+        } finally {
+            created.close()
+        }
+
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            connection.exec("DROP TABLE chapter_translation_memory")
+            connection.exec("PRAGMA user_version = 16")
+            connection.exec(
+                "UPDATE room_master_table SET identity_hash = " +
+                    "'069ba666b447975d4f819f099f275ea5' WHERE id = 42",
+            )
+        }
+
+        migrateBackupDatabase(file.absolutePath, fromVersion = 16)
+
+        val migrated = buildLibraryDatabase(libraryDatabaseBuilder(file))
+        try {
+            val legacy = migrated.libraryDao().chapterTranslationMemories(bookId, "en", "ru").single()
+            assertEquals("__legacy__", legacy.chapterKey)
+            assertNull(legacy.chapterId)
+            assertEquals(-1, legacy.chapterIndex)
+            assertEquals("Legacy story context.", legacy.summary)
+            assertEquals("""{"Mira":"Мира"}""", legacy.glossaryJson)
+            assertEquals("Preserve names.", legacy.styleNotes)
+            assertEquals("legacy", legacy.sourceHash)
+            assertEquals("legacy", legacy.translationHash)
+        } finally {
+            migrated.close()
         }
     }
 
