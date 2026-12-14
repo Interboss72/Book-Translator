@@ -1978,6 +1978,42 @@ class LibraryRepositoryTest {
         )
     }
 
+    @Test
+    fun `book translation memory is isolated by language pair and cascades on book deletion`() = runTest {
+        val row = book("https://site/book/memory-delete", inLibrary = true, lastReadAt = null)
+        repository.saveBook(row)
+        val bookId = repository.book(row.url)!!.bookId
+
+        val enRu = BookTranslationMemoryEntity(
+            bookId = bookId,
+            sourceLanguage = "en",
+            targetLanguage = "ru",
+            summary = "Russian continuity.",
+            glossaryJson = """{"warden":"смотритель"}""",
+            updatedAt = 10L,
+        )
+        val enDe = BookTranslationMemoryEntity(
+            bookId = bookId,
+            sourceLanguage = "en",
+            targetLanguage = "de",
+            summary = "German continuity.",
+            glossaryJson = """{"warden":"Aufseher"}""",
+            updatedAt = 20L,
+        )
+        repository.saveBookTranslationMemory(enRu)
+        repository.saveBookTranslationMemory(enDe)
+
+        assertEquals(enRu, repository.bookTranslationMemory(bookId, "en", "ru"))
+        assertEquals(enDe, repository.bookTranslationMemory(bookId, "en", "de"))
+        assertNull(repository.bookTranslationMemory(bookId, "ru", "en"))
+
+        repository.deleteBook(bookId)
+
+        assertNull(repository.book(bookId))
+        assertNull(repository.bookTranslationMemory(bookId, "en", "ru"))
+        assertNull(repository.bookTranslationMemory(bookId, "en", "de"))
+    }
+
     private fun book(url: String, inLibrary: Boolean, lastReadAt: Long?) = BookEntity(
         installId = "chikari",
         url = url,
