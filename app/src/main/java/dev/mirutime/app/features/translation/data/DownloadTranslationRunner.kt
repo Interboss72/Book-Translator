@@ -8,6 +8,7 @@ import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.core.api.PluginError
 import dev.mirutime.data.library.ChapterTranslationEntity
+import dev.mirutime.data.library.ChapterTranslationMemoryEntity
 import dev.mirutime.data.library.ChapterTranslationQueueRow
 import dev.mirutime.data.library.libraryBookKey
 import dev.mirutime.translator.LanguageCode
@@ -192,6 +193,7 @@ class DownloadTranslationRunner(
                         sourceLanguage = memorySourceLanguage,
                         targetLanguage = memoryTargetLanguage,
                         chapterIndex = chapter.idx,
+                        chapterId = row.chapterId,
                     )
                 }
                 cached++
@@ -253,6 +255,7 @@ class DownloadTranslationRunner(
                         sourceLanguage = memorySourceLanguage,
                         targetLanguage = memoryTargetLanguage,
                         chapterIndex = chapter.idx,
+                        chapterId = row.chapterId,
                     )
                     translated++
                     if (position < rows.lastIndex) waitBetweenChapters()
@@ -320,10 +323,14 @@ class DownloadTranslationRunner(
         sourceLanguage: String,
         targetLanguage: String,
         chapterIndex: Int,
+        chapterId: Long,
     ) {
         try {
             BookTranslationMemoryUpdateLock.withLock(bookId, sourceLanguage, targetLanguage) {
                 val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
+                val previousChapter = store.chapterTranslationMemory(bookId, chapterId, sourceLanguage, targetLanguage)
+                val translationHash = BookTranslationMemoryMerge.translationHash(translated.translations)
+                if (previousChapter?.sourceHash == request.revision.sourceHash && previousChapter.translationHash == translationHash) return@withLock
                 val analysisRequest = memoryAnalysisRequest(request, existing)
                 val patch = try {
                     withTimeout(MEMORY_ANALYSIS_TIMEOUT_MS) {
@@ -336,16 +343,23 @@ class DownloadTranslationRunner(
                     null
                 } ?: return@withLock
 
-                val merged = BookTranslationMemoryMerge.merge(
-                    existing = existing,
-                    patch = patch,
-                    bookId = bookId,
-                    sourceLanguage = sourceLanguage,
-                    targetLanguage = targetLanguage,
-                    chapterIndex = chapterIndex,
-                    now = now(),
+                val timestamp = now()
+                val chapterMemory = ChapterTranslationMemoryEntity(
+                    bookId = bookId, chapterKey = chapterId.toString(), chapterId = chapterId,
+                    chapterIndex = chapterIndex, sourceLanguage = sourceLanguage, targetLanguage = targetLanguage,
+                    sourceHash = request.revision.sourceHash, translationHash = translationHash,
+                    summary = patch.summary.orEmpty().take(BookTranslationMemoryMerge.MAX_SUMMARY_CHARS),
+                    glossaryJson = BookTranslationMemoryMerge.glossaryJson(patch.glossary),
+                    styleNotes = patch.styleNotes.orEmpty().take(BookTranslationMemoryMerge.MAX_STYLE_CHARS),
+                    updatedAt = timestamp,
                 )
-                store.saveTranslationMemory(merged)
+                val records = store.chapterTranslationMemories(bookId, sourceLanguage, targetLanguage)
+                    .filterNot { it.chapterId == chapterId } + chapterMemory
+                val aggregate = BookTranslationMemoryMerge.aggregate(
+                    existing, records, bookId, sourceLanguage, targetLanguage,
+                    store.activeChapterCount(bookId), timestamp,
+                )
+                store.saveChapterAndBookTranslationMemory(chapterMemory, aggregate)
             }
         } catch (cancellation: CancellationException) {
             throw cancellation

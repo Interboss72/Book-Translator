@@ -40,7 +40,7 @@ jobs:
       # Generate Room's compiler-owned schema before tests. Keeping this
       # diagnostic step before the test gate means a failing migration test
       # cannot prevent us from retrieving the exact v16 identity hash.
-      - name: Generate Room v16 schema
+      - name: Generate Room v17 schema
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :mirutime-data:kspKotlinJvm
@@ -48,8 +48,8 @@ jobs:
       - name: Export Room v16 schema for review
         uses: actions/upload-artifact@v4
         with:
-          name: room-schema-v16
-          path: mirutime-data/schemas/dev.mirutime.data.library.LibraryDatabase/16.json
+          name: room-schema-v17
+          path: mirutime-data/schemas/dev.mirutime.data.library.LibraryDatabase/17.json
           if-no-files-found: error
 
       - name: Build and test

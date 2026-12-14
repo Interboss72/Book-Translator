@@ -3,10 +3,10 @@ package dev.mirutime.app.features.translation.data
 import dev.mirutime.app.features.translation.domain.ChapterTranslationResult
 import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationRequest
+import dev.mirutime.data.library.ChapterTranslationMemoryEntity
 import dev.mirutime.data.library.LibraryRepository
 import dev.mirutime.translator.ProviderId
 
-/** Persists continuity notes using the stable library book id, never request.bookId. */
 internal class ReaderBookTranslationMemoryUpdater(
     private val library: LibraryRepository,
     private val engine: TranslationEngine,
@@ -20,30 +20,37 @@ internal class ReaderBookTranslationMemoryUpdater(
         val target = request.target.value
         BookTranslationMemoryUpdateLock.withLock(book.bookId, source, target) {
             val existing = library.bookTranslationMemory(book.bookId, source, target)
-            val analysisRequest = memoryAnalysisRequest(request, existing)
+            val previous = library.chapterTranslationMemory(book.bookId, chapter.chapterId, source, target)
+            val hash = BookTranslationMemoryMerge.translationHash(translated.translations)
+            if (previous?.sourceHash == request.revision.sourceHash && previous.translationHash == hash) return@withLock
             val patch = try {
-                engine.analyzeBookMemory(analysisRequest, translated)
-                    ?.let(BookTranslationMemoryMerge::parse)
+                engine.analyzeBookMemory(memoryAnalysisRequest(request, existing), translated)?.let(BookTranslationMemoryMerge::parse)
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (_: Exception) {
                 null
             } ?: return@withLock
-
-            library.saveBookTranslationMemory(
-                BookTranslationMemoryMerge.merge(
-                    existing = existing,
-                    patch = patch,
-                    bookId = book.bookId,
-                    sourceLanguage = source,
-                    targetLanguage = target,
-                    chapterIndex = chapter.idx,
-                    now = now(),
-                ),
+            val timestamp = now()
+            val row = ChapterTranslationMemoryEntity(
+                bookId = book.bookId, chapterKey = chapter.chapterId.toString(), chapterId = chapter.chapterId,
+                chapterIndex = chapter.idx, sourceLanguage = source, targetLanguage = target,
+                sourceHash = request.revision.sourceHash, translationHash = hash,
+                summary = patch.summary.orEmpty().take(BookTranslationMemoryMerge.MAX_SUMMARY_CHARS),
+                glossaryJson = BookTranslationMemoryMerge.glossaryJson(patch.glossary),
+                styleNotes = patch.styleNotes.orEmpty().take(BookTranslationMemoryMerge.MAX_STYLE_CHARS),
+                updatedAt = timestamp,
             )
+            val records = library.chapterTranslationMemories(book.bookId, source, target)
+                .filterNot { it.chapterId == chapter.chapterId } + row
+            val aggregate = BookTranslationMemoryMerge.aggregate(
+                existing, records, book.bookId, source, target,
+                library.activeChapterCount(book.bookId), timestamp,
+            )
+            library.saveChapterAndBookTranslationMemory(row, aggregate)
         }
     }
+
     private companion object {
-        val ContextAwareProviders=setOf(ProviderId.GEMINI,ProviderId.OPENAI,ProviderId.OPENAI_COMPATIBLE,ProviderId.ANTHROPIC)
+        val ContextAwareProviders = setOf(ProviderId.GEMINI, ProviderId.OPENAI, ProviderId.OPENAI_COMPATIBLE, ProviderId.ANTHROPIC)
     }
 }

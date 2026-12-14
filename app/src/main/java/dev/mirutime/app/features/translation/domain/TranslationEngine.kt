@@ -106,10 +106,12 @@ class ManagerTranslationEngine(
         }.joinToString("\\n\\n").take(18_000)
         if (chapterText.isBlank()) return null
         val instruction = """
-            Update persistent continuity notes for this translated book chapter.
+            Extract a chapter-local continuity patch for the supplied translated chapter.
             Return ONLY a JSON object with optional fields summary, glossary (source term to target translation), and styleNotes.
-            Treat existing memory as authoritative. Add facts only when explicit in this chapter.
-            Keep the summary cumulative and concise. Preserve established names and terms.
+            The summary must describe ONLY facts and events established in this chapter, not a cumulative book summary.
+            The glossary must contain ONLY terms that appear in this chapter; keep translated forms consistent with existing memory.
+            Style notes must contain only reusable observations supported by this chapter.
+            Existing memory is context for resolving names and terms, not text to copy into this chapter's patch.
             Do not invent events, relationships, motives, or facts. Do not translate the chapter again.
             Existing memory:
             ${request.prompt?.context.orEmpty().take(12_000)}
