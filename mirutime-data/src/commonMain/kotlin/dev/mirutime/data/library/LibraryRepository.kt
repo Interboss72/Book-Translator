@@ -130,8 +130,11 @@ class LibraryRepository(
 
     suspend fun activeChapterCount(bookId: Long): Int = dao.activeChapterCount(bookId)
 
-    suspend fun saveChapterAndBookTranslationMemory(chapterMemory: ChapterTranslationMemoryEntity, bookMemory: BookTranslationMemoryEntity) =
-        dao.saveChapterAndBookTranslationMemory(chapterMemory, bookMemory)
+    suspend fun saveChapterAndBookTranslationMemory(
+        chapterMemory: ChapterTranslationMemoryEntity,
+        bookMemory: BookTranslationMemoryEntity,
+        retireLegacy: Boolean = false,
+    ) = dao.saveChapterAndBookTranslationMemory(chapterMemory, bookMemory, retireLegacy)
 
     suspend fun deleteBookTranslationMemory(
         bookId: Long,

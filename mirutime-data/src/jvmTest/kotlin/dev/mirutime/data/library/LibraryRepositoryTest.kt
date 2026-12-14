@@ -2014,6 +2014,76 @@ class LibraryRepositoryTest {
         assertNull(repository.bookTranslationMemory(bookId, "en", "de"))
     }
 
+    @Test
+    fun `clearing book translation memory also clears chapter patches`() = runTest {
+        val row = book("https://site/book/memory-clear", inLibrary = true, lastReadAt = null)
+        repository.saveBook(row)
+        val bookId = repository.book(row.url)!!.bookId
+        val chapter = repository.replaceChapters(
+            bookId, listOf(ChapterSeed(1, "${row.url}/1", "Chapter 1")), at = 1L,
+        ).single()
+        val patch = ChapterTranslationMemoryEntity(
+            bookId = bookId, chapterKey = chapter.chapterId.toString(), chapterId = chapter.chapterId,
+            chapterIndex = 1, sourceLanguage = "en", targetLanguage = "ru",
+            sourceHash = "source", translationHash = "translation", summary = "Patch",
+            glossaryJson = "{}", styleNotes = "", updatedAt = 2L,
+        )
+        val aggregate = BookTranslationMemoryEntity(
+            bookId = bookId, sourceLanguage = "en", targetLanguage = "ru", summary = "Patch", updatedAt = 2L,
+        )
+        repository.saveChapterAndBookTranslationMemory(patch, aggregate)
+        repository.deleteBookTranslationMemory(bookId, "en", "ru")
+        assertNull(repository.bookTranslationMemory(bookId, "en", "ru"))
+        assertTrue(repository.chapterTranslationMemories(bookId, "en", "ru").isEmpty())
+    }
+
+    @Test
+    fun `legacy memory is retired after every active chapter has a patch`() = runTest {
+        val row = book("https://site/book/memory-legacy-retire", inLibrary = true, lastReadAt = null)
+        repository.saveBook(row)
+        val bookId = repository.book(row.url)!!.bookId
+        val chapters = repository.replaceChapters(
+            bookId,
+            listOf(ChapterSeed(1, "${row.url}/1", "Chapter 1"), ChapterSeed(2, "${row.url}/2", "Chapter 2")),
+            at = 1L,
+        )
+        val legacy = ChapterTranslationMemoryEntity(
+            bookId = bookId, chapterKey = "__legacy__", chapterId = null, chapterIndex = -1,
+            sourceLanguage = "en", targetLanguage = "ru", sourceHash = "legacy",
+            translationHash = "legacy", summary = "Legacy baseline", glossaryJson = "{}",
+            styleNotes = "Legacy style", updatedAt = 1L,
+        )
+        val aggregate = BookTranslationMemoryEntity(
+            bookId = bookId, sourceLanguage = "en", targetLanguage = "ru",
+            summary = "Legacy baseline", updatedAt = 1L,
+        )
+        fun patch(chapter: ChapterEntity, summary: String, at: Long) = ChapterTranslationMemoryEntity(
+            bookId = bookId, chapterKey = chapter.chapterId.toString(), chapterId = chapter.chapterId,
+            chapterIndex = chapter.idx, sourceLanguage = "en", targetLanguage = "ru",
+            sourceHash = "s${chapter.idx}", translationHash = "t${chapter.idx}", summary = summary,
+            glossaryJson = "{}", styleNotes = "", updatedAt = at,
+        )
+        repository.saveChapterAndBookTranslationMemory(legacy, aggregate)
+        repository.saveChapterAndBookTranslationMemory(patch(chapters[0], "One", 2L), aggregate)
+        repository.saveChapterAndBookTranslationMemory(patch(chapters[1], "Two", 3L), aggregate, retireLegacy = true)
+        assertEquals(
+            listOf(chapters[0].chapterId, chapters[1].chapterId),
+            repository.chapterTranslationMemories(bookId, "en", "ru").mapNotNull { it.chapterId },
+        )
+        repository.replaceChapters(
+            bookId,
+            listOf(
+                ChapterSeed(1, "${row.url}/1", "Chapter 1"),
+                ChapterSeed(2, "${row.url}/2", "Chapter 2"),
+                ChapterSeed(3, "${row.url}/3", "New chapter"),
+            ),
+            at = 4L,
+        )
+        val afterAdd = repository.chapterTranslationMemories(bookId, "en", "ru")
+        assertEquals(2, afterAdd.size)
+        assertTrue(afterAdd.none { it.chapterKey == "__legacy__" })
+    }
+
     private fun book(url: String, inLibrary: Boolean, lastReadAt: Long?) = BookEntity(
         installId = "chikari",
         url = url,

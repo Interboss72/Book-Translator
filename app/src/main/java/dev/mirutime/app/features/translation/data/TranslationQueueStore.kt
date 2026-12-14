@@ -45,7 +45,11 @@ interface TranslationQueueStore {
     suspend fun chapterTranslationMemory(bookId: Long, chapterId: Long, sourceLanguage: String, targetLanguage: String): ChapterTranslationMemoryEntity? = null
     suspend fun chapterTranslationMemories(bookId: Long, sourceLanguage: String, targetLanguage: String): List<ChapterTranslationMemoryEntity> = emptyList()
     suspend fun activeChapterCount(bookId: Long): Int = 0
-    suspend fun saveChapterAndBookTranslationMemory(chapterMemory: ChapterTranslationMemoryEntity, bookMemory: BookTranslationMemoryEntity) {
+    suspend fun saveChapterAndBookTranslationMemory(
+        chapterMemory: ChapterTranslationMemoryEntity,
+        bookMemory: BookTranslationMemoryEntity,
+        retireLegacy: Boolean = false,
+    ) {
         saveTranslationMemory(bookMemory)
     }
 
@@ -120,8 +124,11 @@ class RoomTranslationQueueStore(
 
     override suspend fun activeChapterCount(bookId: Long): Int = library.activeChapterCount(bookId)
 
-    override suspend fun saveChapterAndBookTranslationMemory(chapterMemory: ChapterTranslationMemoryEntity, bookMemory: BookTranslationMemoryEntity) =
-        library.saveChapterAndBookTranslationMemory(chapterMemory, bookMemory)
+    override suspend fun saveChapterAndBookTranslationMemory(
+        chapterMemory: ChapterTranslationMemoryEntity,
+        bookMemory: BookTranslationMemoryEntity,
+        retireLegacy: Boolean,
+    ) = library.saveChapterAndBookTranslationMemory(chapterMemory, bookMemory, retireLegacy)
 
     override suspend fun exact(
         chapterId: Long,

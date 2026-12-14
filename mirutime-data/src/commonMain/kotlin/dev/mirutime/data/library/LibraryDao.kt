@@ -2076,11 +2076,20 @@ interface LibraryDao {
         "DELETE FROM book_translation_memory WHERE bookId = :bookId " +
             "AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage",
     )
-    suspend fun deleteBookTranslationMemory(
-        bookId: Long,
-        sourceLanguage: String,
-        targetLanguage: String,
-    ): Int
+    suspend fun deleteBookTranslationMemoryRow(bookId: Long, sourceLanguage: String, targetLanguage: String): Int
+
+    @Query(
+        "DELETE FROM chapter_translation_memory WHERE bookId = :bookId " +
+            "AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage",
+    )
+    suspend fun deleteChapterTranslationMemories(bookId: Long, sourceLanguage: String, targetLanguage: String): Int
+
+    @Transaction
+    suspend fun deleteBookTranslationMemory(bookId: Long, sourceLanguage: String, targetLanguage: String): Int {
+        val deleted = deleteBookTranslationMemoryRow(bookId, sourceLanguage, targetLanguage)
+        deleteChapterTranslationMemories(bookId, sourceLanguage, targetLanguage)
+        return deleted
+    }
 
     @Query("SELECT * FROM chapter_translation_memory WHERE bookId = :bookId AND chapterId = :chapterId AND sourceLanguage = :sourceLanguage AND targetLanguage = :targetLanguage LIMIT 1")
     suspend fun chapterTranslationMemory(bookId: Long, chapterId: Long, sourceLanguage: String, targetLanguage: String): ChapterTranslationMemoryEntity?
@@ -2101,10 +2110,24 @@ interface LibraryDao {
     @Upsert
     suspend fun upsertChapterTranslationMemory(memory: ChapterTranslationMemoryEntity)
 
+    @Query(
+        "DELETE FROM chapter_translation_memory WHERE bookId = :bookId " +
+            "AND chapterKey = '__legacy__' AND sourceLanguage = :sourceLanguage " +
+            "AND targetLanguage = :targetLanguage",
+    )
+    suspend fun deleteLegacyChapterTranslationMemory(bookId: Long, sourceLanguage: String, targetLanguage: String)
+
     @Transaction
-    suspend fun saveChapterAndBookTranslationMemory(chapterMemory: ChapterTranslationMemoryEntity, bookMemory: BookTranslationMemoryEntity) {
+    suspend fun saveChapterAndBookTranslationMemory(
+        chapterMemory: ChapterTranslationMemoryEntity,
+        bookMemory: BookTranslationMemoryEntity,
+        retireLegacy: Boolean = false,
+    ) {
         upsertChapterTranslationMemory(chapterMemory)
         upsertBookTranslationMemory(bookMemory)
+        if (retireLegacy) {
+            deleteLegacyChapterTranslationMemory(chapterMemory.bookId, chapterMemory.sourceLanguage, chapterMemory.targetLanguage)
+        }
     }
 
 }

@@ -42,11 +42,14 @@ internal class ReaderBookTranslationMemoryUpdater(
             )
             val records = library.chapterTranslationMemories(book.bookId, source, target)
                 .filterNot { it.chapterId == chapter.chapterId } + row
+            val activeChapterCount = library.activeChapterCount(book.bookId)
+            val complete = activeChapterCount > 0 &&
+                records.mapNotNull { it.chapterId }.distinct().size >= activeChapterCount
             val aggregate = BookTranslationMemoryMerge.aggregate(
                 existing, records, book.bookId, source, target,
-                library.activeChapterCount(book.bookId), timestamp,
+                activeChapterCount, timestamp,
             )
-            library.saveChapterAndBookTranslationMemory(row, aggregate)
+            library.saveChapterAndBookTranslationMemory(row, aggregate, retireLegacy = complete)
         }
     }
 

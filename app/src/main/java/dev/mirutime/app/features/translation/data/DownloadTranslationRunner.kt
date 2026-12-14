@@ -355,11 +355,14 @@ class DownloadTranslationRunner(
                 )
                 val records = store.chapterTranslationMemories(bookId, sourceLanguage, targetLanguage)
                     .filterNot { it.chapterId == chapterId } + chapterMemory
+                val activeChapterCount = store.activeChapterCount(bookId)
+                val complete = activeChapterCount > 0 &&
+                    records.mapNotNull { it.chapterId }.distinct().size >= activeChapterCount
                 val aggregate = BookTranslationMemoryMerge.aggregate(
                     existing, records, bookId, sourceLanguage, targetLanguage,
-                    store.activeChapterCount(bookId), timestamp,
+                    activeChapterCount, timestamp,
                 )
-                store.saveChapterAndBookTranslationMemory(chapterMemory, aggregate)
+                store.saveChapterAndBookTranslationMemory(chapterMemory, aggregate, retireLegacy = complete)
             }
         } catch (cancellation: CancellationException) {
             throw cancellation
