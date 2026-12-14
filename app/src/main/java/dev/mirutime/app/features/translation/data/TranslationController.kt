@@ -3,6 +3,7 @@ package dev.mirutime.app.features.translation.data
 import dev.mirutime.core.log.MiruLog
 import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.app.features.translation.domain.TranslationRequest
+import dev.mirutime.app.features.translation.domain.ChapterTranslationResult
 import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.translator.PromptSpec
