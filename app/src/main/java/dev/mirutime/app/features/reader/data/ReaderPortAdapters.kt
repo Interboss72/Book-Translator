@@ -30,6 +30,7 @@ import dev.mirutime.feature.reader.api.ReaderTranslationPort
 import dev.mirutime.app.features.reader.document.ReaderDocument
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -88,7 +89,7 @@ internal class AppReaderTranslationPort(
     private val memorySnapshot = java.util.concurrent.ConcurrentHashMap<String, BookTranslationMemoryEntity>()
     private fun memoryKey(bookUrl: String, source: String, target: String) = "$bookUrl\u0000$source\u0000$target"
     private suspend fun contextualRequest(request: dev.mirutime.app.features.translation.domain.TranslationRequest): dev.mirutime.app.features.translation.domain.TranslationRequest {
-        val source = request.source?.value ?: return request
+        val source = request.source?.value ?: "auto"
         val key = memoryKey(request.bookUrl, source, request.target.value)
         val stored = memory(request.bookUrl, source, request.target.value)
         if (stored == null) memorySnapshot.remove(key) else memorySnapshot[key] = stored

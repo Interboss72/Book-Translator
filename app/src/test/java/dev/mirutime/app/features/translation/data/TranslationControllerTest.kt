@@ -86,6 +86,27 @@ class TranslationControllerTest {
     }
 
     @Test
+    fun `successful foreground translation invokes the memory updater`() = runTest {
+        val engine = FakeEngine { request -> ok(request, "translated") }
+        var savedRequest: TranslationRequest? = null
+        var savedResult: ChapterTranslationResult? = null
+        val controller = TranslationController(
+            engine = engine,
+            scope = this,
+            onTranslationSaved = { request, result ->
+                savedRequest = request
+                savedResult = result
+            },
+        )
+
+        controller.submit(request())
+        advanceUntilIdle()
+
+        assertEquals(CHAPTER_URL, savedRequest?.chapterUrl)
+        assertEquals(mapOf(1 to "translated"), savedResult?.translations)
+    }
+
+    @Test
     fun `cached chapter is ready without calling the engine again`() = runTest {
         val engine = FakeEngine { request -> ok(request, request.revision.sourceHash) }
         val controller = TranslationController(engine, this)
