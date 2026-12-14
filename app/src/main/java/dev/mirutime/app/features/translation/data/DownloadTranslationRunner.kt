@@ -7,7 +7,6 @@ import dev.mirutime.app.features.translation.domain.TranslationEngine
 import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.core.api.PluginError
-import dev.mirutime.data.library.BookTranslationMemoryEntity
 import dev.mirutime.data.library.ChapterTranslationEntity
 import dev.mirutime.data.library.ChapterTranslationQueueRow
 import dev.mirutime.data.library.libraryBookKey
@@ -310,9 +309,9 @@ class DownloadTranslationRunner(
     }
 
     /**
-     * Analyzes only a chapter not yet reflected in this book/language memory.
-     * Analysis uses the same configured generative provider; unsupported
-     * providers and analyzer failures never fail the actual chapter translation.
+     * Analyzes the translated chapter and merges a valid patch. Failed or
+     * malformed analysis is deliberately not checkpointed: the chapter must
+     * remain eligible for a later retry.
      */
     private suspend fun updateBookMemory(
         request: dev.mirutime.app.features.translation.domain.TranslationRequest,
@@ -323,70 +322,35 @@ class DownloadTranslationRunner(
         chapterIndex: Int,
     ) {
         try {
-            val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
-            if (existing?.lastProcessedChapterIndex?.let { it >= chapterIndex } == true) return
-            val rawPatch = try {
-                withTimeout(MEMORY_ANALYSIS_TIMEOUT_MS) {
-                    engine.analyzeBookMemory(request, translated)
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                MiruLog.e("translation", "book-memory analysis failed; translation remains valid", error)
-                null
+            BookTranslationMemoryUpdateLock.withLock(bookId, sourceLanguage, targetLanguage) {
+                val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
+                val analysisRequest = memoryAnalysisRequest(request, existing)
+                val patch = try {
+                    withTimeout(MEMORY_ANALYSIS_TIMEOUT_MS) {
+                        engine.analyzeBookMemory(analysisRequest, translated)
+                    }?.let(BookTranslationMemoryMerge::parse)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    MiruLog.e("translation", "book-memory analysis failed; translation remains valid", error)
+                    null
+                } ?: return@withLock
+
+                val merged = BookTranslationMemoryMerge.merge(
+                    existing = existing,
+                    patch = patch,
+                    bookId = bookId,
+                    sourceLanguage = sourceLanguage,
+                    targetLanguage = targetLanguage,
+                    chapterIndex = chapterIndex,
+                    now = now(),
+                )
+                store.saveTranslationMemory(merged)
             }
-            val patch = rawPatch?.let(BookTranslationMemoryMerge::parse)
-            if (patch == null) {
-                advanceMemory(bookId, sourceLanguage, targetLanguage, chapterIndex)
-                return
-            }
-            val merged = BookTranslationMemoryMerge.merge(
-                existing = existing,
-                patch = patch,
-                bookId = bookId,
-                sourceLanguage = sourceLanguage,
-                targetLanguage = targetLanguage,
-                chapterIndex = chapterIndex,
-                now = now(),
-            )
-            store.saveTranslationMemory(merged)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
             MiruLog.e("translation", "book-memory update failed; translation remains valid", error)
-            advanceMemory(bookId, sourceLanguage, targetLanguage, chapterIndex)
-        }
-    }
-
-    /**
-     * Records which source chapter has been completed. Existing literary notes
-     * are preserved; this checkpoint never changes their content/revision.
-     */
-    private suspend fun advanceMemory(
-        bookId: Long,
-        sourceLanguage: String,
-        targetLanguage: String,
-        chapterIndex: Int,
-    ) {
-        try {
-            val existing = store.translationMemory(bookId, sourceLanguage, targetLanguage)
-            if (existing?.lastProcessedChapterIndex?.let { it >= chapterIndex } == true) return
-            val memory = existing ?: BookTranslationMemoryEntity(
-                bookId = bookId,
-                sourceLanguage = sourceLanguage,
-                targetLanguage = targetLanguage,
-                updatedAt = now(),
-            )
-            store.saveTranslationMemory(
-                memory.copy(
-                    lastProcessedChapterIndex = chapterIndex,
-                    updatedAt = now(),
-                ),
-            )
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            MiruLog.e("translation", "book-memory checkpoint save failed", error)
         }
     }
 
