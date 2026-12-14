@@ -100,8 +100,8 @@ jobs:
 
   instrumented-backup-tests:
     name: Android instrumented backup tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -116,13 +116,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.3.0
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
-          gradle-home-cache-cleanup: true
+          cache-cleanup: on-success
 
       - name: Run Android instrumented tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
+          target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: ./gradlew --no-daemon :app:connectedPlainDebugAndroidTest
