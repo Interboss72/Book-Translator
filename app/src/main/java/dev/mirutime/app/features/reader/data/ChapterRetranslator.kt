@@ -38,7 +38,7 @@ internal class ChapterRetranslator(
             val chapterConfig = config(bookUrl) ?: return false
             val request = ChapterTranslationPlanner.request(document, chapterConfig)
                 ?: return false
-            val source = request.source?.value ?: return submit(request)
+            val source = request.source?.value ?: "auto"
             val storedMemory = memory(bookUrl, source, request.target.value)
             val contextualPrompt = ChapterTranslationPlanner.promptWithMemory(
                 request.prompt, storedMemory, request.provider,

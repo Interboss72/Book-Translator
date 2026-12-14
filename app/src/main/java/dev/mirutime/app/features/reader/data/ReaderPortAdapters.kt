@@ -203,7 +203,7 @@ internal class AppReaderTranslationPort(
         val mode = activeTranslationMode(bookUrl) ?: return null
         val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return null
         val request = ChapterTranslationPlanner.request(document, config) ?: return null
-        val prompt = snapshotPrompt(bookUrl, request.prompt, request.source?.value, request.target.value, request.provider)
+        val prompt = snapshotPrompt(bookUrl, request.prompt, request.source?.value ?: "auto", request.target.value, request.provider)
         return translationConfigKey(if (prompt == request.prompt) request else request.copy(prompt = prompt))
     }
 
