@@ -611,6 +611,24 @@ fun ReaderScreen(
         ?: state.chapters.firstOrNull { it.index == state.activeChapterIndex }?.chapterUrl.orEmpty()
     val metadataConfig = graph.translation.metadataConfigKey(bookUrl)
     val mode = graph.translation.activeMode(bookUrl)
+    // PDF text is extracted page-by-page and submitted through the same Room-backed
+    // translation cache as ordinary chapters. Each page has a stable cache identity.
+    LaunchedEffect(state.book?.isPdf, activeDocument?.chapterUrl, activeDocument?.revision, mode) {
+        val document = activeDocument
+        if (state.book?.isPdf != true || document == null) return@LaunchedEffect
+        for (block in document.blocks) {
+            val url = block.imageRef?.takeIf { it.startsWith("pdfpage://") } ?: continue
+            val pageIndex = url.substringAfterLast('/').toIntOrNull() ?: continue
+            val layout = graph.pdfPageTextLayout(url) ?: continue
+            graph.translation.ensurePdfPage(
+                bookUrl = document.bookUrl,
+                chapterUrl = document.chapterUrl,
+                pageIndex = pageIndex,
+                lines = layout.lines,
+            )
+            kotlinx.coroutines.yield()
+        }
+    }
     // In FULL mode the reader warms the book's chapter titles itself, so the
     // chrome and the in-content header read translated even when the reader was
     // entered straight from "continue reading" without visiting the book page.
