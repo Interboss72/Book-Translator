@@ -110,6 +110,23 @@ data class ReaderBookMetadata(
     val chapterTitles: Map<Int, String>,
 )
 
+/** Text line geometry in PDF points, using a top-left page origin. */
+data class ReaderPdfTextLine(
+    val text: String,
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+    val fontSize: Float,
+)
+
+data class ReaderPdfPageLayout(
+    val pageWidth: Float,
+    val pageHeight: Float,
+    val rotation: Int,
+    val lines: List<ReaderPdfTextLine>,
+)
+
 /** Translation state, metadata and actions the reader UI needs. */
 interface ReaderTranslationPort {
     val state: StateFlow<Map<String, ReaderChapterTranslation>>
@@ -151,6 +168,8 @@ interface ReaderTranslationPort {
     fun metadataConfigKey(bookUrl: String): String?
     suspend fun hydrateMetadata(bookUrl: String)
     fun submitChapterTitles(bookUrl: String, title: String, chapters: List<Pair<Int, String>>)
+    /** Translate one extracted PDF page as an independently persisted cache entry. */
+    fun ensurePdfPage(bookUrl: String, chapterUrl: String, pageIndex: Int, lines: List<ReaderPdfTextLine>) {}
 }
 
 private val EmptyTranslatedPages =
@@ -200,6 +219,8 @@ interface ReaderUiGraph {
      * unavailable; the viewer shows its normal retry UI.
      */
     suspend fun mangaPageFile(url: String): java.io.File? = null
+    /** Extracted text geometry for an imported PDF page; null for other sources. */
+    suspend fun pdfPageTextLayout(url: String): ReaderPdfPageLayout? = null
 
     /**
      * Drops a cached remote page file after a decode failure so the next retry fetches a fresh copy.
