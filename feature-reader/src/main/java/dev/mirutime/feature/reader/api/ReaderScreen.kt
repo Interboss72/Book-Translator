@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -37,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +56,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -1765,6 +1772,13 @@ private fun BoxScope.ReaderContent(
             onChapterFinished = onChapterFinished,
             onStartOver = onStartOver,
             onUserScrollChange = onUserScrollChange,
+            pdfPageContent = if (state.book?.isPdf == true) { url ->
+                PdfPageContent(
+                    url = url,
+                    chapterUrl = activeDocument?.chapterUrl.orEmpty(),
+                    graph = graph,
+                )
+            } else null,
         )
     }
 }
@@ -1968,3 +1982,66 @@ internal fun retranslateAvailability(
     chapterReady: Boolean,
     translationLoading: Boolean,
 ): Boolean = hasPair && chapterReady && !translationLoading
+
+@Composable
+private fun PdfPageContent(
+    url: String,
+    chapterUrl: String,
+    graph: ReaderUiGraph,
+) {
+    val pageFile by produceState<File?>(initialValue = null, key1 = url) {
+        value = graph.mangaPageFile(url)
+    }
+    val layout by produceState<ReaderPdfPageLayout?>(initialValue = null, key1 = url) {
+        value = graph.pdfPageTextLayout(url)
+    }
+    val translationEntries by graph.translation.state.collectAsState()
+    val pageIndex = url.substringAfterLast('/').toIntOrNull()
+    val pageTranslations = pageIndex?.let { index ->
+        translationEntries["$chapterUrl#pdf-page=$index"]?.translations
+    }.orEmpty()
+    val density = LocalDensity.current
+    val pageAspect = layout?.let {
+        (it.pageWidth / it.pageHeight).takeIf { ratio -> ratio.isFinite() && ratio > 0f }
+    } ?: (0.72f)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(pageAspect),
+    ) {
+        AsyncImage(
+            model = pageFile,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+        val page = layout
+        if (page != null && page.pageWidth > 0f && page.pageHeight > 0f) {
+            page.lines.forEachIndexed { index, line ->
+                val translated = pageTranslations[index]?.takeIf { it.isNotBlank() }
+                    ?: return@forEachIndexed
+                val x = maxWidth * (line.left / page.pageWidth).coerceIn(0f, 1f)
+                val y = maxHeight * (line.top / page.pageHeight).coerceIn(0f, 1f)
+                val w = maxWidth * (line.width / page.pageWidth).coerceIn(0.01f, 1f)
+                val h = maxHeight * (line.height / page.pageHeight).coerceIn(0.008f, 0.2f)
+                val scaledFont = with(density) { h.toSp() * 0.82f }
+                Box(
+                    modifier = Modifier
+                        .offset(x = x, y = y)
+                        .width(w)
+                        .height(h)
+                        .background(Color.White),
+                ) {
+                    Text(
+                        text = translated,
+                        color = Color.Black,
+                        fontSize = scaledFont,
+                        lineHeight = scaledFont,
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
