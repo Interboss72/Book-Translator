@@ -1,6 +1,7 @@
 package dev.mirutime.app.features.reader.data
 
 import dev.mirutime.data.library.LocalBookFileEntity
+import dev.mirutime.app.pdf.PdfPageTextLayout
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +44,8 @@ class PdfPageFiles(
     // The renderer is the isolated-process client in production; a test injects
     // a plain function instead.
     private val render: suspend (pdf: File, index: Int, widthPx: Int, out: File) -> Boolean,
+    // Text extraction shares the same validated local PDF source as page rendering.
+    private val extractTextLayout: suspend (pdf: File, index: Int) -> PdfPageTextLayout? = { _, _ -> null },
     private val maxBytes: Long = MAX_BYTES,
 ) {
     private val renderLock = Mutex()
@@ -80,6 +83,17 @@ class PdfPageFiles(
             evict()
             target
         }
+    }
+
+    /** Extracts positioned text for a validated local PDF page; null means unavailable or invalid. */
+    suspend fun textLayout(url: String): PdfPageTextLayout? {
+        val ref = parsePdfPageUrl(url) ?: return null
+        val row = localBookFile(ref.bookId) ?: return null
+        if (row.format != "PDF") return null
+        val copyPath = row.copyPath?.takeIf { it.isNotBlank() } ?: return null
+        val pdf = File(baseDir, copyPath)
+        if (!withContext(Dispatchers.IO) { pdf.isFile }) return null
+        return extractTextLayout(pdf, ref.index)
     }
 
     private suspend fun evict() = withContext(Dispatchers.IO) {
