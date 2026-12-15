@@ -17,4 +17,7 @@ interface IPdfRenderService {
 
     // Extracts ordered text lines and their page-relative bounding boxes as UTF-8 JSON.
     void extractPageTextLayout(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
+
+    // Writes translated text overlays into a copy of the original PDF. Overlay JSON is UTF-8.
+    void exportTranslatedPdf(in ParcelFileDescriptor pdf, in ParcelFileDescriptor overlays, in ParcelFileDescriptor dst);
 }
