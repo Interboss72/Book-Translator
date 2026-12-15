@@ -358,6 +358,8 @@ internal fun BookScreen(
     exporter: BookEpubExporter? = null,
     // Null in previews/tests: the CBZ row then reports "unavailable".
     cbzExporter: BookCbzExporter? = null,
+    pdfExporter: dev.mirutime.app.features.book.data.BookPdfExporter? = null,
+    pdfBook: Boolean = false,
     // Real queue; null keeps previews/tests on honest "unavailable" toasts.
     downloadEngine: DownloadEngine? = null,
     // Video books use the media3 download manager, not the text engine.
@@ -454,6 +456,7 @@ internal fun BookScreen(
     val bookExport by BookExportMonitor.progress.collectAsState()
     val epubExporting = bookExport?.let { it.kind == BookExportKind.Epub && it.bookUrl == bookUrl } == true
     val cbzExporting = bookExport?.let { it.kind == BookExportKind.Cbz && it.bookUrl == bookUrl } == true
+    val pdfExporting = bookExport?.let { it.kind == BookExportKind.Pdf && it.bookUrl == bookUrl } == true
     val exportBusy = bookExport != null
     val mangaBook = book?.contentType == ContentType.Manga
     // Audio rides the video player but exposes no reader/download actions.
@@ -586,6 +589,9 @@ internal fun BookScreen(
         ?.let { resources.getString(R.string.book_export_progress_fmt, it.done, it.total) }
     val cbzProgressLabel = bookExport
         ?.takeIf { it.kind == BookExportKind.Cbz && it.bookUrl == bookUrl && it.total > 0 }
+        ?.let { resources.getString(R.string.book_export_progress_fmt, it.done, it.total) }
+    val pdfProgressLabel = bookExport
+        ?.takeIf { it.kind == BookExportKind.Pdf && it.bookUrl == bookUrl && it.total > 0 }
         ?.let { resources.getString(R.string.book_export_progress_fmt, it.done, it.total) }
     LaunchedEffect(videoSourceSheetOpen, videoSourceRefresh) {
         if (!videoSourceSheetOpen) return@LaunchedEffect
@@ -1900,6 +1906,11 @@ internal fun BookScreen(
                         regexCount = AppSettings.novelRegexRules[current.bookUrl]
                             .orEmpty()
                             .count { it.enabled },
+                        pdf = pdfBook,
+                        pdfEnabled = pdfExporter != null && pdfBook && !exportBusy,
+                        pdfBusy = pdfExporting,
+                        pdfProgress = pdfProgressLabel,
+                        onPdf = { if (!exportBusy) pdfLauncher.launch("Book_RU.pdf") },
                         epubChapters = downloadedCount,
                         epubEnabled = exporter != null && !exportBusy && downloadedCount > 0,
                         epubBusy = epubExporting,
@@ -3808,6 +3819,11 @@ internal fun ExpandableBody(text: String, collapsedLines: Int) {
 @Composable
 private fun ToolsSection(
     translatorOn: Boolean,
+    pdf: Boolean,
+    pdfEnabled: Boolean,
+    pdfBusy: Boolean,
+    pdfProgress: String?,
+    onPdf: () -> Unit,
     regexCount: Int,
     epubChapters: Int,
     epubEnabled: Boolean,
@@ -3859,6 +3875,19 @@ private fun ToolsSection(
             modifier = modifier,
         )
     }
+    val pdfTile: @Composable (Modifier) -> Unit = { modifier ->
+        MiruToolTile(
+            icon = Icons.Filled.Download,
+            title = stringResource(R.string.tool_pdf),
+            subtitle = when {
+                pdfBusy -> pdfProgress ?: stringResource(R.string.loading_exporting)
+                else -> stringResource(R.string.tool_pdf_desc)
+            },
+            enabled = pdfEnabled,
+            onClick = onPdf,
+            modifier = modifier,
+        )
+    }
     val cbzTile: @Composable (Modifier) -> Unit = { modifier ->
         MiruToolTile(
             icon = Icons.Filled.Download,
@@ -3888,6 +3917,7 @@ private fun ToolsSection(
     }
     val exportTile = when {
         video -> videoSourceTile
+        pdf -> pdfTile
         manga -> cbzTile
         else -> epubTile
     }
