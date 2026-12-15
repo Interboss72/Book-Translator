@@ -11,7 +11,7 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import dev.mirutime.core.log.MiruLog
-import java.io.FileInputStream
+import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 
@@ -76,7 +76,7 @@ class PdfRenderService : Service() {
                 requireNotNull(pdf).use { source ->
                     requireNotNull(dst).use { target ->
                         val duplicate = ParcelFileDescriptor.dup(source.fileDescriptor)
-                        val text = FileInputStream(duplicate.fileDescriptor).use { input ->
+                        val text = AutoCloseInputStream(duplicate).use { input ->
                             PDDocument.load(input).use { document ->
                                 if (pageIndex < 0 || pageIndex >= document.numberOfPages) {
                                     throw IndexOutOfBoundsException("page $pageIndex")
