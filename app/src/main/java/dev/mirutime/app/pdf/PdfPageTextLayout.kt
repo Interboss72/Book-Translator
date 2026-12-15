@@ -1,6 +1,9 @@
 package dev.mirutime.app.pdf
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -29,6 +32,24 @@ data class PdfPageTextLayout(
     val rotation: Int,
     val lines: List<PdfPageTextLine>,
 ) {
+    fun toJson(): String = buildJsonObject {
+        put("pageWidth", pageWidth)
+        put("pageHeight", pageHeight)
+        put("rotation", rotation)
+        put("lines", buildJsonArray {
+            lines.forEach { line ->
+                add(buildJsonObject {
+                    put("text", line.text)
+                    put("left", line.left)
+                    put("top", line.top)
+                    put("width", line.width)
+                    put("height", line.height)
+                    put("fontSize", line.fontSize)
+                })
+            }
+        })
+    }.toString()
+
     companion object {
         fun fromJson(json: String): PdfPageTextLayout? = runCatching {
             val root = Json.parseToJsonElement(json).jsonObject
