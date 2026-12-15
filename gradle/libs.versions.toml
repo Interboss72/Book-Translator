@@ -51,9 +51,12 @@ media3 = "1.11.1"
 okhttp = "5.5.1"
 # Pure-Java PDF text extraction; parsing is confined to PdfRenderService's isolated process.
 pdfbox-android = "2.0.27.0"
+# Maintained JP2Android decoder for PDFBox JPEG 2000 (JPX) images.
+jp2Android = "1.1.0"
 
 [libraries]
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox-android" }
+jp2-android = { module = "io.github.michaldvorak-gemalto:jp2-android", version.ref = "jp2Android" }
 # App (Compose UI).
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
