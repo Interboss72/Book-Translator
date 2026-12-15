@@ -1,6 +1,8 @@
 package dev.mirutime.app.features.reader.data
 
 import dev.mirutime.data.library.LocalBookFileEntity
+import dev.mirutime.app.pdf.PdfPageTextLayout
+import dev.mirutime.app.pdf.PdfPageTextLine
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -116,6 +118,46 @@ class PdfPageFilesTest {
     }
 
     @Test
+    fun `text layout is extracted from the validated PDF source`() = runBlocking {
+        val files = fixture()
+        val expected = PdfPageTextLayout(
+            pageWidth = 612f,
+            pageHeight = 792f,
+            rotation = 0,
+            lines = listOf(PdfPageTextLine("Hello", 20f, 30f, 80f, 12f, 12f)),
+        )
+        var requestedFile: File? = null
+        var requestedIndex = -1
+        val cache = cache(
+            files,
+            render = { _, _, _, _ -> false },
+            extractTextLayout = { pdf, index ->
+                requestedFile = pdf
+                requestedIndex = index
+                expected
+            },
+        )
+
+        assertEquals(expected, cache.textLayout("pdfpage://7/3"))
+        assertEquals(files.pdf, requestedFile)
+        assertEquals(3, requestedIndex)
+    }
+
+    @Test
+    fun `text layout is never extracted from a non-pdf row`() = runBlocking {
+        val files = fixture(format = "EPUB")
+        var extractions = 0
+        val cache = cache(
+            files,
+            render = { _, _, _, _ -> false },
+            extractTextLayout = { _, _ -> extractions++; null },
+        )
+
+        assertNull(cache.textLayout("pdfpage://7/0"))
+        assertEquals(0, extractions)
+    }
+
+    @Test
     fun `a non-pdf local row is never rendered`() = runBlocking {
         val files = fixture(format = "EPUB")
         var renders = 0
@@ -168,11 +210,13 @@ class PdfPageFilesTest {
         files: Fixture,
         render: suspend (File, Int, Int, File) -> Boolean,
         maxBytes: Long = 256L * 1024 * 1024,
+        extractTextLayout: suspend (File, Int) -> PdfPageTextLayout? = { _, _ -> null },
     ) = PdfPageFiles(
         localBookFile = { files.row },
         baseDir = temp.root,
         root = files.root,
         render = render,
+        extractTextLayout = extractTextLayout,
         maxBytes = maxBytes,
     )
 
