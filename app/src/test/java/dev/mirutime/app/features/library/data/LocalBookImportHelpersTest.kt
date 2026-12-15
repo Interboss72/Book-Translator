@@ -34,24 +34,24 @@ class LocalBookImportHelpersTest {
     }
 
     @Test
-    fun `pdf is a books-shelf manga read page by page`() {
+    fun `pdf is a books-shelf document read page by page`() {
         val pdf = LocalImportFormat.forFile("x.pdf", "application/pdf")
 
         assertEquals(LocalImportFormat.PDF, pdf)
         assertEquals(LocalImportFormat.PDF, LocalImportFormat.forFile("x", "application/x-pdf"))
         assertEquals(LocalImportFormat.PDF, LocalImportFormat.forFile("x", "application/pdf; charset=binary"))
         assertEquals(LocalBooksInstallId, pdf?.installId)
-        assertEquals(ContentType.MANGA, pdf?.contentType)
-        assertTrue(pdf?.isManga == true)
+        assertEquals(ContentType.NOVEL, pdf?.contentType)
+        assertTrue(pdf?.isManga == false)
     }
 
     @Test
-    fun `a pdf row is manga even though it sits on the books shelf`() {
+    fun `a pdf row stays a document even though it sits on the books shelf`() {
         // The reader dispatches on the content type, not on the install id.
-        assertTrue(isLocalManga(LocalBooksInstallId, "PDF"))
+        assertTrue(!isLocalManga(LocalBooksInstallId, "PDF"))
         assertTrue(isLocalManga(LocalMangaInstallId, "CBZ"))
         assertTrue(!isLocalManga(LocalBooksInstallId, "EPUB"))
-        assertEquals(ContentType.MANGA, localBookContentType(LocalBooksInstallId, "PDF"))
+        assertEquals(ContentType.NOVEL, localBookContentType(LocalBooksInstallId, "PDF"))
         assertEquals(ContentType.NOVEL, localBookContentType(LocalBooksInstallId, "FB2"))
     }
 
