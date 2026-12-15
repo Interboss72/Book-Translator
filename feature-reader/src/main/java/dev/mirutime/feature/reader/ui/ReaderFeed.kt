@@ -115,6 +115,7 @@ internal fun ReaderFeed(
     onChapterFinished: (Int) -> Unit,
     onStartOver: () -> Unit,
     onUserScrollChange: (Boolean) -> Unit = {},
+    pdfPageContent: (@Composable (String) -> Unit)? = null,
 ) {
     val entries = state.feed.entries
     val textColor = Color(style.effectiveTextColor())
@@ -372,6 +373,7 @@ internal fun ReaderFeed(
                         ttsHighlight = ttsHighlight,
                         selectionActions = selectionActions,
                         bleed = maxOf(startPadding, endPadding),
+                        pdfPageContent = pdfPageContent,
                     )
                 }
                 is FeedEntry.Gap -> {
