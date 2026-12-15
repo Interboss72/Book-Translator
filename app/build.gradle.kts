@@ -33,7 +33,6 @@ val appVersionCode = appVersionName.substringBefore('-').split('.').let { parts 
 }
 
 android {
-    // Mirrored from MiruTime-Core android block (namespace differs: app).
     namespace = "dev.mirutime.app"
     compileSdk = 37
 
@@ -44,16 +43,12 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Short commit + build type are shown in About so a tester can name
-        // the exact build. Release CI has a clean checkout; local builds too.
         val gitCommit = providers.exec {
             commandLine("git", "rev-parse", "--short", "HEAD")
         }.standardOutput.asText.get().trim().ifBlank { "dev" }
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }
 
-    // Manga translation ships as its own APK: the engine is arm64-only and the
-    // models are a ~247 MB download, so the plain build stays exactly as before.
     flavorDimensions += "edition"
     productFlavors {
         create("plain") {
@@ -63,20 +58,13 @@ android {
         create("manga") {
             dimension = "edition"
             versionNameSuffix = "-manga"
-            // Universal: ORT ships every ABI; the NCNN inpaint lib is arm64-only and simply
-            // absent on other ABIs, where the ONNX inpaint backend is used instead. Do not
-            // restrict abiFilters here, or the universal APK would be arm64-only again.
         }
     }
 
     buildFeatures {
         compose = true
-        // Debug app labels differ from release; build-type resValue needs this.
         resValues = true
-        // The real update check compares the GitHub tag with this app's
-        // version; the About screen uses the same value at runtime.
         buildConfig = true
-        // Isolated PDF renderer: AIDL is off by default in AGP 9.
         aidl = true
     }
 
@@ -98,15 +86,12 @@ android {
 
     buildTypes {
         debug {
-            // Two builds coexist on one device: the debug package and the
-            // release package must not replace each other.
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             resValue("string", "app_name", "Book Translator Debug")
         }
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            // R8 path MUST be exercised: consumer-rules.pro ships in the AAR.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -116,11 +101,6 @@ android {
         }
     }
 
-    // Per-ABI splits are opt-in through -PabiSplits=true. The flag is
-    // variant-global: it applies to every variant in that invocation. CI
-    // passes it only on the release build and ships the arm64 split plus the
-    // universal APK (all four ABIs, for x86_64 and 32-bit-only targets).
-    // Plain local and debug builds stay universal (one 4-ABI APK).
     splits {
         abi {
             isEnable = providers.gradleProperty("abiSplits")
@@ -132,8 +112,6 @@ android {
         }
     }
 
-    // Per-app language must work after install: a Play language split would
-    // otherwise strip the Russian resources on an English device.
     bundle {
         language {
             enableSplit = false
@@ -169,8 +147,6 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.activity.compose)
-    // ProcessLifecycleOwner: the TTS overlay reacts to the whole app leaving the
-    // foreground, not to one Activity stopping.
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
@@ -183,17 +159,16 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.okhttp)
+    // PDFBox is used only inside PdfRenderService (isolated process).
+    implementation(libs.pdfbox.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    // App unit tests exercise the real bundled SQLite driver; the Android
-    // variant shipped by the app cannot load its native library on the JVM.
     testImplementation(libs.androidx.sqlite.bundled.jvm)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core.ktx)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.sqlite.bundled)
     androidTestImplementation(libs.kotlinx.coroutines.test)
-    // Monorepo project dependencies (was JitPack until the migration).
     implementation(project(":core-reader-model"))
     implementation(project(":mirutime-core"))
     implementation(project(":mirutime-data"))
