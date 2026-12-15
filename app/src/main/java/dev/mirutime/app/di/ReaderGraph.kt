@@ -463,6 +463,26 @@ class ReaderGraph(
             }
         }
 
+    override suspend fun pdfPageTextLayout(url: String): dev.mirutime.feature.reader.api.ReaderPdfPageLayout? {
+        if (!url.startsWith(PdfPageUrlScheme)) return null
+        val layout = pdfPageFiles?.textLayout(url) ?: return null
+        return dev.mirutime.feature.reader.api.ReaderPdfPageLayout(
+            pageWidth = layout.pageWidth,
+            pageHeight = layout.pageHeight,
+            rotation = layout.rotation,
+            lines = layout.lines.map { line ->
+                dev.mirutime.feature.reader.api.ReaderPdfTextLine(
+                    text = line.text,
+                    left = line.left,
+                    top = line.top,
+                    width = line.width,
+                    height = line.height,
+                    fontSize = line.fontSize,
+                )
+            },
+        )
+    }
+
     override suspend fun mangaPageFile(url: String): java.io.File? =
         if (url.startsWith(PdfPageUrlScheme)) {
             pdfPageFiles?.file(url)
