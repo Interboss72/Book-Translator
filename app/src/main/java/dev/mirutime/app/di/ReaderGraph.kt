@@ -458,6 +458,7 @@ class ReaderGraph(
                     baseDir = appContext.filesDir,
                     root = java.io.File(appContext.cacheDir, "pdf_pages"),
                     render = renderer::renderPage,
+                    extractTextLayout = renderer::extractPageTextLayout,
                 )
             }
         }
