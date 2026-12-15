@@ -94,6 +94,32 @@ class RoomTranslationCacheTest {
     }
 
     @Test
+    fun `a PDF page translation is saved under its owning chapter`() = runTest {
+        val dao = FakeLibraryDao(
+            books = listOf(
+                translationTestBook(bookId = 1, url = LOCAL_URL).copy(installId = LOCAL_INSTALL),
+            ),
+            chapters = listOf(
+                translationTestChapter(7L, 2, bookId = 1).copy(url = "$LOCAL_URL#chapter=2"),
+            ),
+            rows = mutableListOf(),
+            blocks = HashMap(),
+        )
+        val cache = RoomTranslationCache(LibraryRepository(dao.proxy))
+
+        cache.save(
+            request(
+                bookUrl = libraryBookKey(LOCAL_INSTALL, LOCAL_URL),
+                chapterUrl = "$LOCAL_URL#chapter=2#pdf-page=4",
+            ),
+            result(),
+        )
+
+        assertEquals(1, dao.rows.size)
+        assertEquals(7L, dao.rows.single().chapterId)
+    }
+
+    @Test
     fun `an unknown chapter index saves nothing`() = runTest {
         val dao = FakeLibraryDao(
             books = listOf(
