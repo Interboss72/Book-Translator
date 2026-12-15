@@ -53,6 +53,7 @@ okhttp = "5.5.1"
 pdfbox-android = "2.0.27.0"
 
 [libraries]
+pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox-android" }
 # App (Compose UI).
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
