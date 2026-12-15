@@ -67,6 +67,78 @@ class PdfRenderService : Service() {
             }
         }
 
+        override fun extractPageTextLayout(
+            pdf: ParcelFileDescriptor?,
+            pageIndex: Int,
+            dst: ParcelFileDescriptor?,
+        ) {
+            try {
+                requireNotNull(pdf).use { source ->
+                    requireNotNull(dst).use { target ->
+                        val duplicate = ParcelFileDescriptor.dup(source.fileDescriptor)
+                        val json = AutoCloseInputStream(duplicate).use { input ->
+                            PDDocument.load(input).use { document ->
+                                if (pageIndex < 0 || pageIndex >= document.numberOfPages) {
+                                    throw IndexOutOfBoundsException("page $pageIndex")
+                                }
+                                val page = document.getPage(pageIndex)
+                                val crop = page.cropBox
+                                val rotation = ((page.rotation % 360) + 360) % 360
+                                val pageWidth = if (rotation == 90 || rotation == 270) crop.height else crop.width
+                                val pageHeight = if (rotation == 90 || rotation == 270) crop.width else crop.height
+                                val lines = org.json.JSONArray()
+                                val stripper = object : PDFTextStripper() {
+                                    init {
+                                        startPage = pageIndex + 1
+                                        endPage = pageIndex + 1
+                                        sortByPosition = true
+                                    }
+
+                                    override fun writeString(
+                                        text: String,
+                                        textPositions: MutableList<com.tom_roush.pdfbox.text.TextPosition>,
+                                    ) {
+                                        val positions = textPositions.filter { it.unicode.isNotEmpty() }
+                                        if (text.isBlank() || positions.isEmpty()) return
+                                        val left = positions.minOf { it.xDirAdj }
+                                        val top = positions.minOf { it.yDirAdj - it.heightDir }
+                                        val right = positions.maxOf { it.xDirAdj + it.widthDirAdj }
+                                        val bottom = positions.maxOf { it.yDirAdj }
+                                        val height = (bottom - top).coerceAtLeast(0.1f)
+                                        val fontSize = positions.map { it.fontSizeInPt }
+                                            .filter { it.isFinite() && it > 0f }
+                                            .average().toFloat().takeIf { it.isFinite() } ?: height
+                                        lines.put(
+                                            org.json.JSONObject()
+                                                .put("text", text)
+                                                .put("left", left)
+                                                .put("top", top)
+                                                .put("width", (right - left).coerceAtLeast(0.1f))
+                                                .put("height", height)
+                                                .put("fontSize", fontSize),
+                                        )
+                                    }
+                                }
+                                stripper.getText(document)
+                                org.json.JSONObject()
+                                    .put("pageWidth", pageWidth)
+                                    .put("pageHeight", pageHeight)
+                                    .put("rotation", rotation)
+                                    .put("lines", lines)
+                                    .toString()
+                            }
+                        }
+                        FileOutputStream(target.fileDescriptor).use { output ->
+                            output.write(json.toByteArray(Charsets.UTF_8))
+                            output.flush()
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                MiruLog.event("pdf", "pdf_text_layout_failed", "page" to pageIndex, "error" to e::class.simpleName)
+            }
+        }
+
         override fun extractPageText(
             pdf: ParcelFileDescriptor?,
             pageIndex: Int,
