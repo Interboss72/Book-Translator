@@ -70,6 +70,7 @@ data class ReaderBook(
     // Cover is only carried for the playback notification; reading itself
     // never needs the image. Null keeps the notification's app icon.
     val coverUrl: String? = null,
+    val isPdf: Boolean = false,
 )
 
 fun chapterKey(bookUrl: String, chapterIndex: Int): String =
