@@ -253,6 +253,11 @@
     <string name="tool_epub_desc">Сохранить книгу как файл EPUB</string>
     <string name="tool_epub_include_translation">Включить переведённые главы</string>
     <string name="tool_epub_export">Экспортировать</string>
+    <string name="tool_pdf">Экспорт переведённого PDF</string>
+    <string name="tool_pdf_success_fmt">PDF сохранён, переведено строк: %1$d</string>
+    <string name="tool_pdf_no_translations">Нет сохранённых переводов страниц</string>
+    <string name="tool_pdf_no_pages">В PDF нет страниц</string>
+    <string name="tool_pdf_desc">Сохранить копию PDF с готовыми переводами</string>
     <string name="tool_regex">Правила очистки регулярками</string>
     <string name="tool_regex_desc">Убирать мусорные строки до показа в читалке</string>
     <string name="book_order_newest">Новые</string>
