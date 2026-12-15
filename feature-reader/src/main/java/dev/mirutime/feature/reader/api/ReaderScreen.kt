@@ -1721,7 +1721,7 @@ private fun BoxScope.ReaderContent(
             autoScrollSpeed = autoScrollSpeed,
             onAutoScrollEnd = onAutoScrollEnd,
         )
-        state.mode == ReaderMode.Paged -> ReaderPaged(
+        state.mode == ReaderMode.Paged && state.book?.isPdf != true -> ReaderPaged(
             document = activeDocument,
             status = state.statuses[state.activeChapterIndex],
             style = displayStyle,
