@@ -14,4 +14,7 @@ interface IPdfRenderService {
     // Extracts only the PDF text layer for one page as UTF-8. Empty output means
     // that the page has no extractable text; OCR is deliberately a separate step.
     void extractPageText(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
+
+    // Extracts ordered text lines and their page-relative bounding boxes as UTF-8 JSON.
+    void extractPageTextLayout(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
 }
