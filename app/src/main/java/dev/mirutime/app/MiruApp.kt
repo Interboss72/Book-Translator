@@ -683,7 +683,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             },
             chapterUrl = { bookUrl ->
                 libraryRepository.book(bookUrl)?.let { row ->
-                    libraryRepository.chapterByIndex(row.bookId, 0)?.url
+                    libraryRepository.chapterByIndex(row.bookId, 1)?.url
                 }
             },
             translationsForPage = { bookUrl, pageChapterUrl, pageIndex, lines ->
