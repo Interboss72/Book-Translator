@@ -698,7 +698,26 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     globalTarget = AppSettings.globalTarget,
                     globalProvider = AppSettings.provider,
                 )
-                val config = ChapterTranslationPlanner.config(bookUrl, mode)
+                val baseConfig = ChapterTranslationPlanner.config(bookUrl, mode)
+                val config = if (baseConfig != null && mode != null) {
+                    val bookId = libraryRepository.book(bookUrl)?.bookId
+                    val memory = bookId?.let {
+                        libraryRepository.bookTranslationMemory(
+                            it,
+                            mode.source ?: "auto",
+                            mode.target,
+                        )
+                    }
+                    baseConfig.copy(
+                        prompt = ChapterTranslationPlanner.promptWithMemory(
+                            baseConfig.prompt,
+                            memory,
+                            dev.mirutime.translator.ProviderId.from(mode.provider),
+                        ),
+                    )
+                } else {
+                    null
+                }
                 if (config == null) {
                     null
                 } else {
