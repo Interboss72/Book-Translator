@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 class BookPdfExporter(
     private val renderer: PdfPageRenderer,
     private val sourceFile: suspend (bookUrl: String) -> File?,
+    private val chapterUrl: suspend (bookUrl: String) -> String?,
     private val translationsForPage: suspend (
         bookUrl: String,
         chapterUrl: String,
@@ -36,6 +37,8 @@ class BookPdfExporter(
     ): Result {
         val source = sourceFile(bookUrl)?.takeIf { it.isFile && it.length() > 0L }
             ?: return Result.Failure("Original PDF is unavailable")
+        val baseChapterUrl = chapterUrl(bookUrl)?.takeIf { it.isNotBlank() }
+            ?: return Result.Failure("PDF chapter is unavailable")
         val total = renderer.pageCount(source) ?: return Result.Failure("Cannot read PDF pages")
         if (total <= 0) return Result.NoPages
 
@@ -45,10 +48,10 @@ class BookPdfExporter(
             for (pageIndex in 0 until total) {
                 val layout = renderer.extractPageTextLayout(source, pageIndex)
                     ?: throw IllegalStateException("Cannot extract text from page ${pageIndex + 1}")
-                val chapterUrl = "$bookUrl#chapter=0"
-                val translations = if (layout.lines.isEmpty()) null else {
-                    translationsForPage(bookUrl, chapterUrl, pageIndex, layout.lines)
-                }.orEmpty()
+                val pageChapterUrl = "$baseChapterUrl#pdf-page=$pageIndex"
+                val translations = (if (layout.lines.isEmpty()) null else {
+                    translationsForPage(bookUrl, pageChapterUrl, pageIndex, layout.lines)
+                }).orEmpty()
 
                 val translatedLines = buildJsonArray {
                     layout.lines.forEachIndexed { lineIndex, line ->
