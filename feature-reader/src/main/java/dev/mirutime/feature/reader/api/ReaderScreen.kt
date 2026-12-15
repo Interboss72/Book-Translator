@@ -146,6 +146,7 @@ fun ReaderScreen(
     graph: ReaderUiGraph,
     translationPanel: @Composable (bookUrl: String, isManga: Boolean, onDismiss: () -> Unit) -> Unit,
 ) {
+    val pdfPageGraph = graph
     val store: ReaderSessionStore = graph.session
     val state by store.state.collectAsState()
     val config by graph.config.config.collectAsState()
@@ -1775,7 +1776,7 @@ private fun BoxScope.ReaderContent(
                 PdfPageContent(
                     url = url,
                     chapterUrl = activeDocument?.chapterUrl.orEmpty(),
-                    graph = graph,
+                    graph = pdfPageGraph,
                 )
             } else null,
         )
