@@ -94,7 +94,7 @@ class BookExportService : Service() {
                 }
                 return START_NOT_STICKY
             }
-            ActionEpub, ActionCbz -> {
+            ActionEpub, ActionCbz, ActionPdf -> {
                 val request = BookExportRequest.from(intent)
                 if (request == null) {
                     // A start we cannot parse is a failed export, not a no-op:
@@ -102,7 +102,7 @@ class BookExportService : Service() {
                     MiruLog.event("book", "export-rejected", "reason" to "invalid-request")
                     BookExportNotifications.notifyResult(
                         this,
-                        if (intent.action == ActionCbz) BookExportKind.Cbz else BookExportKind.Epub,
+                        when (intent.action) { ActionCbz -> BookExportKind.Cbz; ActionPdf -> BookExportKind.Pdf; else -> BookExportKind.Epub },
                         success = false,
                         message = uiContext.getString(R.string.book_export_failed_title),
                     )
@@ -118,7 +118,7 @@ class BookExportService : Service() {
                     // is empty: the CBZ request carries a folder tree, and a
                     // CreateDocument destination may be an existing file.
                     val busyTarget = Uri.parse(request.uri)
-                    if (request.kind == BookExportKind.Epub && documentSize(busyTarget) == 0L) {
+                    if (request.kind != BookExportKind.Cbz && documentSize(busyTarget) == 0L) {
                         deleteDocument(busyTarget)
                     }
                     BookExportNotifications.notifyResult(
@@ -203,6 +203,26 @@ class BookExportService : Service() {
                         "book" to MiruLog.idHash(request.bookUrl),
                         "ok" to success,
                         "written" to ((result as? CbzExportResult.Success)?.chaptersWritten ?: 0),
+                    )
+                }
+                BookExportKind.Pdf -> {
+                    val result = runPdf(request)
+                    success = result is BookPdfExporter.Result.Success
+                    message = when (result) {
+                        is BookPdfExporter.Result.Success -> uiContext.getString(
+                            R.string.tool_pdf_success_fmt,
+                            result.translatedLines,
+                        )
+                        BookPdfExporter.Result.NoPages -> uiContext.getString(R.string.tool_pdf_no_pages)
+                        BookPdfExporter.Result.NoTranslations -> uiContext.getString(R.string.tool_pdf_no_translations)
+                        is BookPdfExporter.Result.Failure -> result.message
+                    }
+                    MiruLog.event(
+                        "book",
+                        "pdf-result",
+                        "book" to MiruLog.idHash(request.bookUrl),
+                        "ok" to success,
+                        "translatedLines" to ((result as? BookPdfExporter.Result.Success)?.translatedLines ?: 0),
                     )
                 }
             }
@@ -295,6 +315,41 @@ class BookExportService : Service() {
         }
     }
 
+    private suspend fun runPdf(request: BookExportRequest): BookPdfExporter.Result {
+        val app = application as MiruApp
+        val target = Uri.parse(request.uri)
+        val temp = File.createTempFile("miru-pdf-", ".pdf", cacheDir)
+        val ownedBefore = documentSize(target) == 0L
+        var truncated = false
+        try {
+            val result = app.bookPdfExporter.export(
+                bookUrl = request.bookUrl,
+                outputFile = temp,
+                onProgress = { done, total -> postProgress(request.kind, done, total) },
+            )
+            if (result !is BookPdfExporter.Result.Success) {
+                deleteIfOwned(target, ownedBefore, truncated)
+                return result
+            }
+            val output = contentResolver.openOutputStream(target)
+            if (output == null) {
+                deleteIfOwned(target, ownedBefore, truncated)
+                return BookPdfExporter.Result.Failure("Cannot open the selected file")
+            }
+            truncated = true
+            output.use { out -> temp.inputStream().use { input -> input.copyTo(out) } }
+            return result
+        } catch (e: CancellationException) {
+            deleteIfOwned(target, ownedBefore, truncated)
+            throw e
+        } catch (e: Exception) {
+            deleteIfOwned(target, ownedBefore, truncated)
+            throw e
+        } finally {
+            temp.delete()
+        }
+    }
+
     private suspend fun runCbz(request: BookExportRequest): CbzExportResult {
         val app = application as MiruApp
         return app.bookCbzExporter.export(
@@ -358,6 +413,7 @@ class BookExportService : Service() {
     companion object {
         const val ActionEpub = "dev.mirutime.app.action.EXPORT_EPUB"
         const val ActionCbz = "dev.mirutime.app.action.EXPORT_CBZ"
+        const val ActionPdf = "dev.mirutime.app.action.EXPORT_PDF"
         const val ActionCancel = "dev.mirutime.app.action.CANCEL_EXPORT"
 
         fun startEpub(
@@ -376,6 +432,17 @@ class BookExportService : Service() {
                     putExtra(BookExportRequest.ExtraTranslation, includeTranslation)
                     putExtra(BookExportRequest.ExtraTitle, title)
                     putExtra(BookExportRequest.ExtraLanguage, language)
+                },
+            )
+        }
+
+        fun startPdf(context: Context, bookUrl: String, uri: Uri) {
+            context.startForegroundService(
+                Intent(context, BookExportService::class.java).apply {
+                    action = ActionPdf
+                    putExtra(BookExportRequest.ExtraBookUrl, bookUrl)
+                    putExtra(BookExportRequest.ExtraUri, uri.toString())
+                    putExtra(BookExportRequest.ExtraTranslation, true)
                 },
             )
         }
@@ -421,6 +488,7 @@ private data class BookExportRequest(
             val kind = when (intent.action) {
                 BookExportService.ActionEpub -> BookExportKind.Epub
                 BookExportService.ActionCbz -> BookExportKind.Cbz
+                BookExportService.ActionPdf -> BookExportKind.Pdf
                 else -> return null
             }
             val bookUrl = intent.getStringExtra(ExtraBookUrl)?.takeIf { it.isNotBlank() }
