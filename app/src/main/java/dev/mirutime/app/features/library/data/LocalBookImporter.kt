@@ -60,15 +60,14 @@ internal enum class LocalImportFormat(
     FB2(LocalBooksInstallId, "FB2", "fb2"),
     TXT(LocalBooksInstallId, "TXT", "txt"),
     CBZ(LocalMangaInstallId, "CBZ", "cbz"),
-    // A PDF stays on the Books shelf (installId) but is read page by page, so
-    // the reader must treat it as manga.
+    // PDF pages are rendered as document pages, not manga panels.
     PDF(LocalBooksInstallId, "PDF", "pdf"),
     ;
 
     val contentType: ContentType
         get() = if (isManga) ContentType.MANGA else ContentType.NOVEL
 
-    val isManga: Boolean get() = this == CBZ || this == PDF
+    val isManga: Boolean get() = this == CBZ
 
     companion object {
         // OPDS/Calibre catalogs hand out fb2 both zipped and as XML, under
