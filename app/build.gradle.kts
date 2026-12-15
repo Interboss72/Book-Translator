@@ -161,6 +161,8 @@ dependencies {
     implementation(libs.okhttp)
     // PDFBox is used only inside PdfRenderService (isolated process).
     implementation(libs.pdfbox.android)
+    // PDFBox loads this optional decoder reflectively for JPEG 2000 (JPX) images.
+    implementation(libs.jp2.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.sqlite.bundled.jvm)
