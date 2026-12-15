@@ -9,10 +9,14 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import dev.mirutime.core.log.MiruLog
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import java.io.FileOutputStream
+import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 
 /**
@@ -136,6 +140,111 @@ class PdfRenderService : Service() {
                 }
             } catch (e: Throwable) {
                 MiruLog.event("pdf", "pdf_text_layout_failed", "page" to pageIndex, "error" to e::class.simpleName)
+            }
+        }
+
+        override fun exportTranslatedPdf(
+            pdf: ParcelFileDescriptor?,
+            overlays: ParcelFileDescriptor?,
+            dst: ParcelFileDescriptor?,
+        ) {
+            try {
+                requireNotNull(pdf).use { source ->
+                    requireNotNull(overlays).use { overlayFd ->
+                        requireNotNull(dst).use { target ->
+                            val sourceCopy = ParcelFileDescriptor.dup(source.fileDescriptor)
+                            val overlayCopy = ParcelFileDescriptor.dup(overlayFd.fileDescriptor)
+                            val overlayJson = AutoCloseInputStream(overlayCopy).use {
+                                it.readBytes().toString(Charsets.UTF_8)
+                            }
+                            AutoCloseInputStream(sourceCopy).use { input ->
+                                PDDocument.load(input).use { document ->
+                                    val root = org.json.JSONObject(overlayJson)
+                                    val pages = root.optJSONArray("pages")
+                                        ?: throw IllegalArgumentException("Missing pages")
+                                    val fontFile = File("/system/fonts/NotoSans-Regular.ttf")
+                                    if (!fontFile.isFile) {
+                                        throw IllegalStateException("System font unavailable")
+                                    }
+                                    val font = FileInputStream(fontFile).use {
+                                        PDType0Font.load(document, it)
+                                    }
+                                    for (pageIndex in 0 until pages.length()) {
+                                        val pageOverlay = pages.optJSONObject(pageIndex) ?: continue
+                                        val pageIndexValue = pageOverlay.optInt("pageIndex", pageIndex)
+                                        if (pageIndexValue !in 0 until document.numberOfPages) {
+                                            throw IndexOutOfBoundsException("page $pageIndexValue")
+                                        }
+                                        val page = document.getPage(pageIndexValue)
+                                        val rotation = ((page.rotation % 360) + 360) % 360
+                                        // Until rotated-page transforms are validated, fail closed
+                                        // rather than silently placing text at incorrect coordinates.
+                                        if (rotation != 0) {
+                                            throw IllegalArgumentException("Rotated PDF pages are not supported yet")
+                                        }
+                                        val crop = page.cropBox
+                                        val lines = pageOverlay.optJSONArray("lines") ?: continue
+                                        PDPageContentStream(
+                                            document,
+                                            page,
+                                            PDPageContentStream.AppendMode.APPEND,
+                                            true,
+                                            true,
+                                        ).use { canvas ->
+                                            for (lineIndex in 0 until lines.length()) {
+                                                val line = lines.optJSONObject(lineIndex) ?: continue
+                                                val translated = line.optString("translated").trim()
+                                                if (translated.isEmpty()) continue
+                                                val left = line.optDouble("left", Double.NaN).toFloat()
+                                                val top = line.optDouble("top", Double.NaN).toFloat()
+                                                val width = line.optDouble("width", Double.NaN).toFloat()
+                                                val height = line.optDouble("height", Double.NaN).toFloat()
+                                                val requestedSize = line.optDouble("fontSize", Double.NaN).toFloat()
+                                                if (
+                                                    !left.isFinite() || !top.isFinite() ||
+                                                    !width.isFinite() || !height.isFinite() ||
+                                                    !requestedSize.isFinite() || width <= 0f || height <= 0f
+                                                ) continue
+                                                val x = crop.lowerLeftX + left
+                                                val topY = crop.upperRightY - top
+                                                val pad = (height * 0.08f).coerceIn(0.5f, 2f)
+                                                val boxBottom = topY - height - pad
+                                                val boxHeight = height + pad * 2f
+                                                canvas.setNonStrokingColor(1f, 1f, 1f)
+                                                canvas.addRect(x - pad, boxBottom, width + pad * 2f, boxHeight)
+                                                canvas.fill()
+
+                                                var fontSize = requestedSize.coerceIn(4f, 72f)
+                                                val maxTextWidth = (width - 1f).coerceAtLeast(1f)
+                                                val measured = font.getStringWidth(translated) / 1000f * fontSize
+                                                if (measured > maxTextWidth && measured > 0f) {
+                                                    fontSize = (fontSize * maxTextWidth / measured).coerceAtLeast(4f)
+                                                }
+                                                val baseline = topY - (height * 0.82f)
+                                                canvas.beginText()
+                                                canvas.setFont(font, fontSize)
+                                                canvas.setNonStrokingColor(0f, 0f, 0f)
+                                                canvas.newLineAtOffset(x, baseline)
+                                                canvas.showText(translated)
+                                                canvas.endText()
+                                            }
+                                        }
+                                    }
+                                    FileOutputStream(target.fileDescriptor).use { output ->
+                                        document.save(output)
+                                        output.flush()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                MiruLog.event(
+                    "pdf",
+                    "pdf_export_failed",
+                    "error" to e::class.simpleName,
+                )
             }
         }
 
