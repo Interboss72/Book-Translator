@@ -239,6 +239,11 @@
     <string name="tool_epub_failed_fmt">EPUB export failed: %1$s</string>
     <string name="tool_epub_no_chapters">No chapters to export</string>
     <string name="tool_epub_unavailable">EPUB export is unavailable here</string>
+    <string name="tool_pdf">Translated PDF</string>
+    <string name="tool_pdf_success_fmt">Translated PDF saved (%1$d translated lines)</string>
+    <string name="tool_pdf_no_translations">No saved page translations were found</string>
+    <string name="tool_pdf_no_pages">The PDF has no pages</string>
+    <string name="tool_pdf_desc">Save a copy of this PDF with saved translations</string>
     <string name="tool_cbz">Export to CBZ</string>
     <string name="tool_cbz_desc">Downloaded chapters, one archive per chapter</string>
     <string name="tool_cbz_no_chapters">No downloaded chapters</string>
