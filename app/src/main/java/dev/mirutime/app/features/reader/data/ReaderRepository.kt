@@ -61,7 +61,7 @@ class DefaultReaderRepository(
             isVideo = book.contentType == ContentType.Video ||
                 book.contentType == ContentType.Audio,
             coverUrl = book.coverUrl,
-            isPdf = library?.book(bookUrl)?.let { library.localBookFile(it.bookId)?.format == "PDF" } == true,
+            isPdf = library?.let { repo -> repo.book(bookUrl)?.let { repo.localBookFile(it.bookId)?.format == "PDF" } } == true,
         )
     }
 
