@@ -147,11 +147,14 @@ class RoomTranslationCache(
         // Unique-URL resolution only: with two installs sharing a URL a
         // URL-only lookup could read another work's cached chapter.
         val bookId = library.bookIdByUrlUnique(request.bookUrl) ?: return null
-        library.chapterByUrl(bookId, request.chapterUrl)?.let { return it.chapterId }
+        // PDF pages are separate translation cache entries but belong to the
+        // imported chapter row. Strip the page suffix before resolving that row.
+        val chapterLocator = request.chapterUrl.substringBefore("#pdf-page=")
+        library.chapterByUrl(bookId, chapterLocator)?.let { return it.chapterId }
         // A synthetic chapter url (`…#chapter=N`) can be built from another
         // form of the book url than the stored one (a container key vs the real
         // file url). Chapter order is the identity, the url is a locator.
-        val index = localFileChapterIndex(request.chapterUrl) ?: return null
+        val index = localFileChapterIndex(chapterLocator) ?: return null
         val chapterId = library.chapterByIndex(bookId, index)?.chapterId
         MiruLog.w(
             "translation",
