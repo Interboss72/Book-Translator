@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Launcher label is shared across locales. -->
+    <string name="app_name" translatable="false">BOOK TRANSLATOR</string>
     <!-- Bottom navigation -->
     <string name="nav_dashboard">Дашборд</string>
     <string name="nav_dashboard_desc">Ваш читательский день в одном взгляде</string>
