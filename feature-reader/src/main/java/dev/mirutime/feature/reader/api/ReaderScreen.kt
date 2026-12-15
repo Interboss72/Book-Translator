@@ -1195,6 +1195,7 @@ fun ReaderScreen(
                 },
         ) {
             ReaderContent(
+                pdfPageGraph = graph,
                 state = state,
                 activeDocument = activeDocument,
                 mangaPages = mangaPages,
@@ -1590,6 +1591,7 @@ fun ReaderScreen(
  */
 @Composable
 private fun BoxScope.ReaderContent(
+    pdfPageGraph: ReaderUiGraph,
     state: ReaderSessionState,
     activeDocument: ReaderDocument?,
     mangaPages: List<ReaderBlock>,
