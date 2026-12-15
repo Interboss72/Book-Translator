@@ -775,6 +775,21 @@ internal fun BookScreen(
         )
     }
 
+
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri ->
+        val targetBook = book
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (targetBook == null || pdfExporter == null || !pdfBook) {
+            bookToast(context, resources.getString(R.string.tool_pdf_desc))
+            return@rememberLauncherForActivityResult
+        }
+        ensureExportNotifications()
+        MiruLog.event("book", "export-launch", "kind" to "pdf", "book" to MiruLog.idHash(targetBook.bookUrl))
+        BookExportService.startPdf(context, targetBook.bookUrl, uri)
+    }
+
     // Snapshot loader: the current content stays on screen during a reload
     // (state mutations must never flash the skeleton again). One 120ms
     // fake beat, same as the library and dashboard fakes.
