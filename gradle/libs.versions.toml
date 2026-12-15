@@ -49,6 +49,8 @@ ksp = "2.3.12"
 # needs the same media3.
 media3 = "1.11.1"
 okhttp = "5.5.1"
+# Pure-Java PDF text extraction; parsing is confined to PdfRenderService's isolated process.
+pdfbox-android = "2.0.27.0"
 
 [libraries]
 # App (Compose UI).
@@ -62,10 +64,10 @@ compose-material-icons-core = { module = "androidx.compose.material:material-ico
 compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
-coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil3" }
-coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil3" }
-coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil3" }
-coil-network-core = { module = "io.coil-kt.coil3:coil-network-core", version.ref = "coil3" }
+coil = { module = "io.coil-kt:coil", version.ref = "coil3" }
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil3" }
+coil-network-okhttp = { module = "io.coil-kt:coil-network-okhttp", version.ref = "coil3" }
+coil-network-core = { module = "io.coil-kt:coil-network-core", version.ref = "coil3" }
 palette = { module = "androidx.palette:palette", version.ref = "palette" }
 subsampling-scale-image-view = { module = "com.davemorrissey.labs:subsampling-scale-image-view", version.ref = "subsampling-scale-image-view" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
