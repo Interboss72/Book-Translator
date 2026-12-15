@@ -28,6 +28,7 @@ import dev.mirutime.app.di.host.AndroidFileSystem
 import dev.mirutime.app.pdf.PdfPageRenderer
 import dev.mirutime.app.features.book.data.BookEpubExporter
 import dev.mirutime.app.features.book.data.BookCbzExporter
+import dev.mirutime.app.features.book.data.BookPdfExporter
 import dev.mirutime.app.features.book.data.CbzBookInfo
 import dev.mirutime.app.features.book.data.PluginBookDataProvider
 import dev.mirutime.app.features.book.data.PluginBookIndex
@@ -76,6 +77,7 @@ import dev.mirutime.app.features.settings.data.SharedPreferencesKeyValueStore
 import dev.mirutime.app.features.settings.data.StorageUsageService
 import dev.mirutime.app.features.settings.backup.AutoBackupScheduler
 import dev.mirutime.app.features.translation.data.ChapterTranslationStatus
+import dev.mirutime.app.features.translation.data.ChapterTranslationPlanner
 import dev.mirutime.app.features.translation.data.DownloadTranslationQueue
 import dev.mirutime.app.features.translation.data.DownloadTranslationRunner
 import dev.mirutime.app.features.translation.data.RoomTranslationCache
@@ -663,6 +665,58 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             // Same cleanup the reader applies on load: the exported chapter
             // must match what the user sees.
             rulesFor = { AppSettings.effectiveRules(it) },
+        )
+    }
+    // PDF export reuses the exact page request identity used by ReaderPortAdapters,
+    // then reads completed Room translations only. It never launches translation.
+    val bookPdfExporter: BookPdfExporter by lazy {
+        BookPdfExporter(
+            renderer = pdfPageRenderer,
+            sourceFile = { bookUrl ->
+                val row = libraryRepository.book(bookUrl)
+                val stored = row?.let { libraryRepository.localBookFile(it.bookId) }
+                val path = stored?.copyPath
+                path?.let { raw ->
+                    val file = File(raw).let { if (it.isAbsolute) it else File(filesDir, raw) }
+                    file.takeIf { it.isFile && it.length() > 0L }
+                }
+            },
+            chapterUrl = { bookUrl ->
+                libraryRepository.book(bookUrl)?.let { row ->
+                    libraryRepository.chapterByIndex(row.bookId, 0)?.url
+                }
+            },
+            translationsForPage = { bookUrl, pageChapterUrl, pageIndex, lines ->
+                val mode = translationMode(
+                    novel = AppSettings.novelTranslation[bookUrl]
+                        ?: AppSettings.novelTranslation[bookKeyUrl(bookUrl)],
+                    plugin = AppSettings.pluginTranslation[
+                        dev.mirutime.app.features.translation.data.translationSourceId(bookUrl)
+                    ],
+                    globalEnabled = AppSettings.translationGlobalMode,
+                    globalSource = AppSettings.globalSource,
+                    globalTarget = AppSettings.globalTarget,
+                    globalProvider = AppSettings.provider,
+                )
+                val config = ChapterTranslationPlanner.config(bookUrl, mode)
+                    ?: return@BookPdfExporter null
+                val blocks = lines.mapIndexed { index, line ->
+                    dev.mirutime.app.features.reader.document.ReaderBlock(
+                        id = dev.mirutime.app.features.reader.document.BlockId(pageChapterUrl, index),
+                        kind = dev.mirutime.app.features.reader.document.BlockKind.Paragraph,
+                        original = line.text,
+                    )
+                }
+                val document = dev.mirutime.app.features.reader.document.ReaderDocument(
+                    bookUrl = bookUrl,
+                    chapterUrl = pageChapterUrl,
+                    chapterIndex = pageIndex,
+                    title = "PDF page ${pageIndex + 1}",
+                    blocks = blocks,
+                )
+                val request = ChapterTranslationPlanner.request(document, config) ?: return@BookPdfExporter null
+                translationCache.load(request)
+            },
         )
     }
     // App-level translator for the in-app browser. The reader keeps its own
