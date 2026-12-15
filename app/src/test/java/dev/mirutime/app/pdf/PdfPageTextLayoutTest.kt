@@ -55,6 +55,18 @@ class PdfPageTextLayoutTest {
     }
 
     @Test
+    fun `serializes and restores the complete layout`() {
+        val original = PdfPageTextLayout(
+            pageWidth = 420f,
+            pageHeight = 595f,
+            rotation = 270,
+            lines = listOf(PdfPageTextLine("Saved line", 12f, 30f, 140f, 11f, 10f)),
+        )
+
+        assertEquals(original, PdfPageTextLayout.fromJson(original.toJson()))
+    }
+
+    @Test
     fun `accepts an empty text layer for image-only pages`() {
         val layout = PdfPageTextLayout.fromJson(
             """{"pageWidth":300,"pageHeight":400,"rotation":0,"lines":[]}""",
