@@ -53,6 +53,38 @@ class PdfPageRenderer(
         }
     }
 
+    /**
+     * Extracts the PDF text layer for one page in the isolated process.
+     * Returns an empty string for a page with no text layer and null on failure.
+     * The temporary file keeps Binder payloads small; only file descriptors cross IPC.
+     */
+    suspend fun extractPageText(file: File, index: Int): String? {
+        val output = withContext(Dispatchers.IO) {
+            File.createTempFile("pdf-text-", ".txt", appContext.cacheDir)
+        }
+        return try {
+            val extracted = call(false) { renderer ->
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pdf ->
+                    ParcelFileDescriptor.open(
+                        output,
+                        ParcelFileDescriptor.MODE_CREATE or
+                            ParcelFileDescriptor.MODE_TRUNCATE or
+                            ParcelFileDescriptor.MODE_WRITE_ONLY,
+                    ).use { dst ->
+                        renderer.extractPageText(pdf, index, dst)
+                    }
+                }
+                true
+            }
+            if (!extracted) null
+            else withContext(Dispatchers.IO) {
+                if (output.isFile) output.readText(Charsets.UTF_8) else null
+            }
+        } finally {
+            withContext(Dispatchers.IO) { output.delete() }
+        }
+    }
+
     /** Renders [index] into [outFile]; true only when a non-empty file landed. */
     suspend fun renderPage(
         file: File,
