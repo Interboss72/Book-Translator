@@ -144,6 +144,34 @@ class PdfPageFilesTest {
     }
 
     @Test
+    fun `text layout is persisted and reused across cache instances`() = runBlocking {
+        val files = fixture()
+        val expected = PdfPageTextLayout(
+            pageWidth = 612f,
+            pageHeight = 792f,
+            rotation = 90,
+            lines = listOf(PdfPageTextLine("Persistent text", 18f, 24f, 90f, 14f, 12f)),
+        )
+        var extractions = 0
+        val first = cache(
+            files,
+            render = { _, _, _, _ -> false },
+            extractTextLayout = { _, _ -> extractions++; expected },
+        )
+
+        assertEquals(expected, first.textLayout("pdfpage://7/4"))
+        assertEquals(1, extractions)
+
+        val second = cache(
+            files,
+            render = { _, _, _, _ -> false },
+            extractTextLayout = { _, _ -> extractions++; null },
+        )
+        assertEquals(expected, second.textLayout("pdfpage://7/4"))
+        assertEquals("a persisted layout must avoid another PDF extraction", 1, extractions)
+    }
+
+    @Test
     fun `text layout is never extracted from a non-pdf row`() = runBlocking {
         val files = fixture(format = "EPUB")
         var extractions = 0
