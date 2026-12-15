@@ -221,6 +221,34 @@ internal class AppReaderTranslationPort(
         ChapterTranslationPlanner.request(document, config)?.let { controller.preload(contextualRequest(it)) }
     }
 
+    override fun ensurePdfPage(
+        bookUrl: String,
+        chapterUrl: String,
+        pageIndex: Int,
+        lines: List<dev.mirutime.feature.reader.api.ReaderPdfTextLine>,
+    ) {
+        if (lines.isEmpty()) return
+        val mode = activeTranslationMode(bookUrl) ?: return
+        val config = ChapterTranslationPlanner.config(bookUrl, mode) ?: return
+        val pageChapterUrl = "$chapterUrl#pdf-page=$pageIndex"
+        val blocks = lines.mapIndexed { index, line ->
+            dev.mirutime.app.features.reader.document.ReaderBlock(
+                id = dev.mirutime.app.features.reader.document.BlockId(pageChapterUrl, index),
+                kind = dev.mirutime.app.features.reader.document.BlockKind.Paragraph,
+                original = line.text,
+            )
+        }
+        val document = ReaderDocument(
+            bookUrl = bookUrl,
+            chapterUrl = pageChapterUrl,
+            chapterIndex = pageIndex,
+            title = "PDF page ${pageIndex + 1}",
+            blocks = blocks,
+        )
+        val request = ChapterTranslationPlanner.request(document, config) ?: return
+        scope.launch { controller.submit(contextualRequest(request)) }
+    }
+
     override fun forget(chapterUrls: Collection<String>) = controller.forget(chapterUrls)
 
     override fun metadataConfigKey(bookUrl: String): String? =
