@@ -29,10 +29,9 @@ internal const val FolderParserVersion = 2
 // the document stays in the user's folder.
 internal const val DirectSafParserVersion = 3
 
-// A PDF import stays on the books shelf (its install id is `local-books`) but
-// is read page by page, so the reader must see it as manga.
+// PDF is a document reader format. Only manga shelf imports use the manga pager.
 internal fun isLocalManga(installId: String, format: String?): Boolean =
-    installId == LocalMangaInstallId || format == "PDF"
+    installId == LocalMangaInstallId || format == "CBZ"
 
 internal fun localBookContentType(installId: String, format: String?): ContentType =
     if (isLocalManga(installId, format)) ContentType.MANGA else ContentType.NOVEL
