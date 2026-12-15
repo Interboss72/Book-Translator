@@ -54,6 +54,46 @@ class PdfPageRenderer(
     }
 
     /**
+     * Writes translated line overlays into a copy of the source PDF.
+     * The isolated service receives the overlay manifest through a file descriptor.
+     */
+    suspend fun exportTranslatedPdf(
+        file: File,
+        overlaysJson: String,
+        outFile: File,
+    ): Boolean {
+        withContext(Dispatchers.IO) {
+            outFile.parentFile?.mkdirs()
+        }
+        val overlays = withContext(Dispatchers.IO) {
+            File.createTempFile("pdf-overlays-", ".json", appContext.cacheDir)
+                .also { it.writeText(overlaysJson, Charsets.UTF_8) }
+        }
+        return try {
+            val exported = call(false) { renderer ->
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pdf ->
+                    ParcelFileDescriptor.open(overlays, ParcelFileDescriptor.MODE_READ_ONLY).use { manifest ->
+                        ParcelFileDescriptor.open(
+                            outFile,
+                            ParcelFileDescriptor.MODE_CREATE or
+                                ParcelFileDescriptor.MODE_TRUNCATE or
+                                ParcelFileDescriptor.MODE_WRITE_ONLY,
+                        ).use { dst ->
+                            renderer.exportTranslatedPdf(pdf, manifest, dst)
+                        }
+                    }
+                }
+                true
+            }
+            exported && withContext(Dispatchers.IO) {
+                outFile.isFile && outFile.length() > 0L
+            }
+        } finally {
+            withContext(Dispatchers.IO) { overlays.delete() }
+        }
+    }
+
+    /**
      * Extracts the PDF text layer for one page in the isolated process.
      * Returns an empty string for a page with no text layer and null on failure.
      * The temporary file keeps Binder payloads small; only file descriptors cross IPC.
