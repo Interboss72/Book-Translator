@@ -85,6 +85,41 @@ class PdfPageRenderer(
         }
     }
 
+    /**
+     * Extracts ordered text lines with page-relative bounds from the PDF text layer.
+     * The isolated service writes JSON to a temporary file; no text payload crosses Binder.
+     */
+    suspend fun extractPageTextLayout(file: File, index: Int): PdfPageTextLayout? {
+        val output = withContext(Dispatchers.IO) {
+            File.createTempFile("pdf-layout-", ".json", appContext.cacheDir)
+        }
+        return try {
+            val extracted = call(false) { renderer ->
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pdf ->
+                    ParcelFileDescriptor.open(
+                        output,
+                        ParcelFileDescriptor.MODE_CREATE or
+                            ParcelFileDescriptor.MODE_TRUNCATE or
+                            ParcelFileDescriptor.MODE_WRITE_ONLY,
+                    ).use { dst ->
+                        renderer.extractPageTextLayout(pdf, index, dst)
+                    }
+                }
+                true
+            }
+            if (!extracted) null
+            else withContext(Dispatchers.IO) {
+                if (output.isFile && output.length() > 0L) {
+                    PdfPageTextLayout.fromJson(output.readText(Charsets.UTF_8))
+                } else {
+                    null
+                }
+            }
+        } finally {
+            withContext(Dispatchers.IO) { output.delete() }
+        }
+    }
+
     /** Renders [index] into [outFile]; true only when a non-empty file landed. */
     suspend fun renderPage(
         file: File,
