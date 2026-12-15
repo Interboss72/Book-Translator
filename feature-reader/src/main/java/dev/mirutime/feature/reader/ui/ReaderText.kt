@@ -103,7 +103,7 @@ fun ReaderBlockView(
                 ParallelTranslation(block, translated, style, translationFirst, ttsHighlight, bleed)
             translated != null && searchable ->
                 TranslatedText(block.kind, translated, style, block, ttsHighlight, bleed)
-            else -> OriginalText(block, style, ttsHighlight, bleed)
+            else -> OriginalText(block, style, ttsHighlight, bleed, pdfPageContent)
         }
     }
     // Long press selects everywhere; short taps are handled at the Initial
