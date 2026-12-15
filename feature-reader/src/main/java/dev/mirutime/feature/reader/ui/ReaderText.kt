@@ -92,6 +92,7 @@ fun ReaderBlockView(
     ttsHighlight: TtsHighlight? = null,
     selectionActions: SelectionActions? = null,
     bleed: Dp = 0.dp,
+    pdfPageContent: (@Composable (String) -> Unit)? = null,
 ) {
     val searchable = SelectionSearch.isSearchable(block.kind)
     val selectionState = rememberSelectionState()
@@ -193,6 +194,7 @@ private fun OriginalText(
     style: ReaderStyle,
     highlight: TtsHighlight?,
     bleed: Dp,
+    pdfPageContent: (@Composable (String) -> Unit)?,
 ) {
     when (block.kind) {
         BlockKind.Heading -> TtsHighlightedText(
@@ -211,15 +213,19 @@ private fun OriginalText(
             if (ref.isNullOrBlank()) {
                 Text(block.original.ifBlank { "Image" }, style = style.toTextStyle())
             } else {
-                AsyncImage(
-                    model = ref,
-                    contentDescription = block.original.ifBlank { null },
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 120.dp, max = 520.dp)
-                        .clip(RoundedCornerShape(MiruRadius.Chip)),
-                )
+                if (ref.startsWith("pdfpage://") && pdfPageContent != null) {
+                    pdfPageContent(ref)
+                } else {
+                    AsyncImage(
+                        model = ref,
+                        contentDescription = block.original.ifBlank { null },
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp, max = 520.dp)
+                            .clip(RoundedCornerShape(MiruRadius.Chip)),
+                    )
+                }
             }
         }
         BlockKind.Paragraph -> {
