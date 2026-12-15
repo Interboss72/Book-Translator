@@ -1,6 +1,10 @@
 package dev.mirutime.app.pdf
 
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * One ordered text line extracted from a PDF page.
@@ -26,37 +30,39 @@ data class PdfPageTextLayout(
 ) {
     companion object {
         fun fromJson(json: String): PdfPageTextLayout? = runCatching {
-            val root = JSONObject(json)
-            val pageWidth = root.getDouble("pageWidth").toFloat()
-            val pageHeight = root.getDouble("pageHeight").toFloat()
+            val root = Json.parseToJsonElement(json).jsonObject
+            fun number(key: String): Float =
+                requireNotNull(root[key]?.jsonPrimitive?.doubleOrNull).toFloat()
+
+            val pageWidth = number("pageWidth")
+            val pageHeight = number("pageHeight")
             require(pageWidth.isFinite() && pageWidth > 0f)
             require(pageHeight.isFinite() && pageHeight > 0f)
-            val source = root.getJSONArray("lines")
-            val lines = buildList {
-                for (index in 0 until source.length()) {
-                    val item = source.getJSONObject(index)
-                    val text = item.optString("text").trimEnd()
-                    if (text.isBlank()) continue
-                    val left = item.getDouble("left").toFloat()
-                    val top = item.getDouble("top").toFloat()
-                    val width = item.getDouble("width").toFloat()
-                    val height = item.getDouble("height").toFloat()
-                    val fontSize = item.optDouble("fontSize", height.toDouble()).toFloat()
+
+            val lines = root.getValue("lines").jsonArray.mapNotNull { element ->
+                runCatching {
+                    val item = element.jsonObject
+                    val text = item.getValue("text").jsonPrimitive.content.trimEnd()
+                    if (text.isBlank()) return@runCatching null
+                    fun itemNumber(key: String, fallback: Float? = null): Float =
+                        item[key]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: requireNotNull(fallback)
+
+                    val left = itemNumber("left")
+                    val top = itemNumber("top")
+                    val width = itemNumber("width")
+                    val height = itemNumber("height")
+                    val fontSize = itemNumber("fontSize", height)
                     if (
                         left.isFinite() && top.isFinite() &&
                         width.isFinite() && height.isFinite() &&
                         fontSize.isFinite() && width > 0f && height > 0f
                     ) {
-                        add(PdfPageTextLine(text, left, top, width, height, fontSize.coerceAtLeast(0f)))
-                    }
-                }
+                        PdfPageTextLine(text, left, top, width, height, fontSize.coerceAtLeast(0f))
+                    } else null
+                }.getOrNull()
             }
-            PdfPageTextLayout(
-                pageWidth = pageWidth,
-                pageHeight = pageHeight,
-                rotation = root.optInt("rotation", 0),
-                lines = lines,
-            )
+            val rotation = root["rotation"]?.jsonPrimitive?.intOrNull ?: 0
+            PdfPageTextLayout(pageWidth, pageHeight, rotation, lines)
         }.getOrNull()
     }
 }
