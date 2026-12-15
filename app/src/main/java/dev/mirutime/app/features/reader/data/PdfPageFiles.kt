@@ -49,6 +49,7 @@ class PdfPageFiles(
     private val maxBytes: Long = MAX_BYTES,
 ) {
     private val renderLock = Mutex()
+    private val textLayoutLock = Mutex()
 
     suspend fun file(url: String): File? {
         val ref = parsePdfPageUrl(url) ?: return null
@@ -91,9 +92,34 @@ class PdfPageFiles(
         val row = localBookFile(ref.bookId) ?: return null
         if (row.format != "PDF") return null
         val copyPath = row.copyPath?.takeIf { it.isNotBlank() } ?: return null
+        val sourceHash = row.sha256.takeIf { it.isNotBlank() } ?: return null
         val pdf = File(baseDir, copyPath)
         if (!withContext(Dispatchers.IO) { pdf.isFile }) return null
-        return extractTextLayout(pdf, ref.index)
+        val directory = File(File(baseDir, "pdf_text_layouts"), sourceHash)
+        val target = File(directory, "${ref.index}.json")
+        return textLayoutLock.withLock {
+            val cached = withContext(Dispatchers.IO) {
+                if (target.isFile) PdfPageTextLayout.fromJson(target.readText()) else null
+            }
+            if (cached != null) return@withLock cached
+
+            val extracted = extractTextLayout(pdf, ref.index) ?: return@withLock null
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    directory.mkdirs()
+                    val temp = File(directory, "${ref.index}.json.tmp")
+                    temp.writeText(extracted.toJson())
+                    if (temp.length() <= 0L || !temp.renameTo(target)) {
+                        temp.delete()
+                        false
+                    } else {
+                        true
+                    }
+                }.getOrDefault(false)
+            }
+            if (!saved) withContext(Dispatchers.IO) { runCatching { target.delete() } }
+            extracted
+        }
     }
 
     private suspend fun evict() = withContext(Dispatchers.IO) {
