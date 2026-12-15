@@ -699,23 +699,26 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                     globalProvider = AppSettings.provider,
                 )
                 val config = ChapterTranslationPlanner.config(bookUrl, mode)
-                    ?: return@BookPdfExporter null
-                val blocks = lines.mapIndexed { index, line ->
-                    dev.mirutime.app.features.reader.document.ReaderBlock(
-                        id = dev.mirutime.app.features.reader.document.BlockId(pageChapterUrl, index),
-                        kind = dev.mirutime.app.features.reader.document.BlockKind.Paragraph,
-                        original = line.text,
+                if (config == null) {
+                    null
+                } else {
+                    val blocks = lines.mapIndexed { index, line ->
+                        dev.mirutime.app.features.reader.document.ReaderBlock(
+                            id = dev.mirutime.app.features.reader.document.BlockId(pageChapterUrl, index),
+                            kind = dev.mirutime.app.features.reader.document.BlockKind.Paragraph,
+                            original = line.text,
+                        )
+                    }
+                    val document = dev.mirutime.app.features.reader.document.ReaderDocument(
+                        bookUrl = bookUrl,
+                        chapterUrl = pageChapterUrl,
+                        chapterIndex = pageIndex,
+                        title = "PDF page ${pageIndex + 1}",
+                        blocks = blocks,
                     )
+                    val request = ChapterTranslationPlanner.request(document, config)
+                    if (request == null) null else translationCache.load(request)
                 }
-                val document = dev.mirutime.app.features.reader.document.ReaderDocument(
-                    bookUrl = bookUrl,
-                    chapterUrl = pageChapterUrl,
-                    chapterIndex = pageIndex,
-                    title = "PDF page ${pageIndex + 1}",
-                    blocks = blocks,
-                )
-                val request = ChapterTranslationPlanner.request(document, config) ?: return@BookPdfExporter null
-                translationCache.load(request)
             },
         )
     }
