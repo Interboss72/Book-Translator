@@ -921,13 +921,6 @@ fun MiruShell(
                     val localFile = row?.let { app.libraryRepository.localBookFile(it.bookId) }
                     isPdfBook = localFile?.format.equals("pdf", ignoreCase = true)
                 }
-                val app = context.applicationContext as dev.mirutime.app.MiruApp
-                var isPdfBook by remember(bookUrl) { mutableStateOf(false) }
-                LaunchedEffect(bookUrl) {
-                    val row = app.libraryRepository.book(bookUrl)
-                    val localFile = row?.let { app.libraryRepository.localBookFile(it.bookId) }
-                    isPdfBook = localFile?.format.equals("pdf", ignoreCase = true)
-                }
                 val sourceId = entry.arguments?.getString("sourceId")?.let(Uri::decode).orEmpty()
                 // Read the current manager on navigation: a provider or key
                 // change rebuilds it and the next browser session picks it up.
@@ -954,6 +947,13 @@ fun MiruShell(
                 arguments = listOf(navArgument("bookUrl") { type = NavType.StringType }),
             ) { entry ->
                 val bookUrl = entry.arguments?.getString("bookUrl")?.let(Uri::decode).orEmpty()
+                val app = context.applicationContext as dev.mirutime.app.MiruApp
+                var isPdfBook by remember(bookUrl) { mutableStateOf(false) }
+                LaunchedEffect(bookUrl) {
+                    val row = app.libraryRepository.book(bookUrl)
+                    val localFile = row?.let { app.libraryRepository.localBookFile(it.bookId) }
+                    isPdfBook = localFile?.format.equals("pdf", ignoreCase = true)
+                }
                 BookScreen(
                     bookUrl = bookUrl,
                     contentPadding = padding,
