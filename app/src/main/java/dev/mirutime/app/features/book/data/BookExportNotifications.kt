@@ -12,7 +12,7 @@ import dev.mirutime.app.features.settings.data.AppLanguage
 import dev.mirutime.app.features.settings.data.AppSettings
 
 /** Which tool started the export; drives the notification title and messages. */
-enum class BookExportKind { Epub, Cbz }
+enum class BookExportKind { Epub, Cbz, Pdf }
 
 /** Progress bar/percentage shared by the notification and the screen tiles. */
 fun bookExportPercent(done: Int, total: Int): Int =
@@ -115,6 +115,7 @@ object BookExportNotifications {
     private fun BookExportKind.titleRes(): Int = when (this) {
         BookExportKind.Epub -> R.string.tool_epub
         BookExportKind.Cbz -> R.string.tool_cbz
+        BookExportKind.Pdf -> R.string.tool_pdf
     }
 
     private fun contentIntent(context: Context): PendingIntent {
