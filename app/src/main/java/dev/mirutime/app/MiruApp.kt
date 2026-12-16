@@ -108,6 +108,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -736,7 +737,24 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                         blocks = blocks,
                     )
                     val request = ChapterTranslationPlanner.request(document, config)
-                    if (request == null) null else translationCache.load(request)
+                    if (request == null) {
+                        null
+                    } else {
+                        // PDF pages must enter the same live controller as reader chapters.
+                        // Loading Room here alone only checks for a result that was never requested.
+                        val controller = readerGraph.translations
+                        if (!controller.preload(request)) {
+                            controller.submit(request)
+                        }
+                        val completed = controller.state.first { state ->
+                            state[pageChapterUrl]?.let { page ->
+                                page.status == ChapterTranslationStatus.Ready ||
+                                    page.status == ChapterTranslationStatus.Failed
+                            } == true
+                        }[pageChapterUrl]
+                        completed?.takeIf { it.status == ChapterTranslationStatus.Ready }
+                            ?.translations
+                    }
                 }
             },
         )
