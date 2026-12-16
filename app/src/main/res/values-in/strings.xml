@@ -1833,4 +1833,10 @@
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
+    <!-- Translated PDF export -->
+    <string name="tool_pdf">Ekspor PDF terjemahan</string>
+    <string name="tool_pdf_success_fmt">PDF terjemahan disimpan (%1$d baris diterjemahkan)</string>
+    <string name="tool_pdf_no_translations">Tidak ditemukan terjemahan halaman yang tersimpan</string>
+    <string name="tool_pdf_no_pages">PDF tidak memiliki halaman</string>
+    <string name="tool_pdf_desc">Simpan salinan PDF ini dengan terjemahan yang telah disimpan</string>
 </resources>
