@@ -1833,4 +1833,10 @@
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
+    <!-- Translated PDF export -->
+    <string name="tool_pdf">Xuất PDF đã dịch</string>
+    <string name="tool_pdf_success_fmt">Đã lưu PDF đã dịch (%1$d dòng được dịch)</string>
+    <string name="tool_pdf_no_translations">Không tìm thấy bản dịch trang đã lưu</string>
+    <string name="tool_pdf_no_pages">PDF không có trang nào</string>
+    <string name="tool_pdf_desc">Lưu bản sao PDF này kèm các bản dịch đã lưu</string>
 </resources>
