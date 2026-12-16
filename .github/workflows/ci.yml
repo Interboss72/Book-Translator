@@ -66,6 +66,18 @@ jobs:
             :image-loader:testDebugUnitTest :image-loader:lintDebug \
             :app:testPlainDebugUnitTest :app:lintPlainDebug :app:assemblePlainDebug
 
+      # Preserve the app unit-test report so architecture/resource parity failures are diagnosable.
+      - name: Upload app unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-plain-debug-unit-test-report
+          path: |
+            app/build/test-results/testPlainDebugUnitTest/*.xml
+            app/build/reports/tests/testPlainDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
+
       # Make the exact plain reader build available for hands-on translation testing.
       - name: Upload plain debug APK
         uses: actions/upload-artifact@v4
