@@ -4564,6 +4564,26 @@ private fun ChapterBrowser(
                 lastReadButton(Modifier.weight(1f))
             }
         }
+        // A local EPUB can be translated in one pass without manually selecting
+        // every chapter. Each chapter still goes through the durable translation
+        // queue and is saved to the chapter cache before EPUB export.
+        if (!isVideoBook && !book.contentType.equals(ContentType.Manga) &&
+            translationConfigured && book.chapters.isNotEmpty()
+        ) {
+            Spacer(modifier = Modifier.height(MiruSpace.S))
+            MiruCompactButton(
+                label = if (bulkBusy == BulkAction.Translate) {
+                    stringResource(R.string.book_chapters_translating_fmt, book.chapters.size)
+                } else {
+                    stringResource(R.string.dl_action_translate_all)
+                },
+                enabled = bulkBusy == null,
+                onClick = {
+                    onTranslate(book.chapters.map { it.index }.toSet()) {}
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         MiruChipFlow {
             MiruFilterChip(
                 selected = filter == ChapterFilter.All,
