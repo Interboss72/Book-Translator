@@ -1851,6 +1851,6 @@
     <string name="tool_pdf">Çevrilmiş PDF dosyasını dışa aktar</string>
     <string name="tool_pdf_success_fmt">Çevrilmiş PDF kaydedildi (%1$d satır çevrildi)</string>
     <string name="tool_pdf_no_translations">Kaydedilmiş sayfa çevirisi bulunamadı</string>
-    <string name="tool_pdf_no_pages">PDF'de sayfa yok</string>
+    <string name="tool_pdf_no_pages">PDF sayfa içermiyor</string>
     <string name="tool_pdf_desc">Kaydedilmiş çevirileri içeren PDF kopyasını kaydet</string>
 </resources>
