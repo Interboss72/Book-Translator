@@ -1902,4 +1902,10 @@
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
+    <!-- Translated PDF export -->
+    <string name="tool_pdf">تصدير ملف PDF المترجم</string>
+    <string name="tool_pdf_success_fmt">تم حفظ ملف PDF المترجم (تمت ترجمة %1$d سطرًا)</string>
+    <string name="tool_pdf_no_translations">لم يتم العثور على ترجمات صفحات محفوظة</string>
+    <string name="tool_pdf_no_pages">لا يحتوي ملف PDF على صفحات</string>
+    <string name="tool_pdf_desc">حفظ نسخة من ملف PDF هذا تتضمن الترجمات المحفوظة</string>
 </resources>
