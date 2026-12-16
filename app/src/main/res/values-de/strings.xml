@@ -1847,4 +1847,10 @@
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
+    <!-- Translated PDF export -->
+    <string name="tool_pdf">Übersetztes PDF exportieren</string>
+    <string name="tool_pdf_success_fmt">Übersetztes PDF gespeichert (%1$d Zeilen übersetzt)</string>
+    <string name="tool_pdf_no_translations">Keine gespeicherten Seitenübersetzungen gefunden</string>
+    <string name="tool_pdf_no_pages">Das PDF enthält keine Seiten</string>
+    <string name="tool_pdf_desc">Eine Kopie dieses PDFs mit den gespeicherten Übersetzungen speichern</string>
 </resources>
