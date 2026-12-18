@@ -1879,4 +1879,7 @@
     <string name="st_tr_pair_missing_toast">Перевод для этой книги включён, но пара языков не задана. Выберите оба языка в переводчике книги.</string>
     <string name="st_manga_engine_stopped">Движок перевода манги остановлен: %1$s</string>
     <string name="st_manga_engine_stage_unknown">стадия не записана</string>
+
+    <string name="nav_image_translator">Текст на фото</string>
+    <string name="nav_image_translator_desc">Распознавание текста на изображениях</string>
 </resources>
