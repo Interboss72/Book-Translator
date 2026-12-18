@@ -668,7 +668,7 @@ fun MiruShell(
                 )
             }
             composable(MiruDestination.ImageTranslator.route) {
-                ImageTranslatorScreen(contentPadding = padding)
+                ImageTranslatorScreen(contentPadding = padding, readerGraph = readerGraph)
             }
             composable(MiruDestination.Library.route) {
                 LibraryScreen(
