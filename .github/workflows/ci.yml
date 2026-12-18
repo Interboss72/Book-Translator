@@ -8,6 +8,7 @@ on:
     branches:
       - feature/book-translator-v0.2.0-local-engine
       - feature/live-image-translator-prototype
+      - feature/pdf-to-epub-image-manager
   workflow_dispatch:
 
 permissions:
