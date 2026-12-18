@@ -52,6 +52,7 @@ fun BookFileToolsScreen(contentPadding: androidx.compose.foundation.layout.Paddi
     var imageEntries by remember { mutableStateOf<List<EpubImageEntry>>(emptyList()) }
     var selectedImage by remember { mutableStateOf<String?>(null) }
     var replacementBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var extractedImageBytes by remember { mutableStateOf<ByteArray?>(null) }
 
     fun copyUriToCache(uri: Uri, prefix: String, suffix: String): File {
         val file = File.createTempFile(prefix, suffix, context.cacheDir)
@@ -82,7 +83,7 @@ fun BookFileToolsScreen(contentPadding: androidx.compose.foundation.layout.Paddi
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             busy = true
-            status = "Converting PDF pages…"
+            status = "Extracting PDF text and embedded images…"
             runCatching {
                 val input = withContext(Dispatchers.IO) { copyUriToCache(uri, "source-", ".pdf") }
                 val output = File(context.cacheDir, "converted-${System.nanoTime()}.epub")
@@ -113,6 +114,20 @@ fun BookFileToolsScreen(contentPadding: androidx.compose.foundation.layout.Paddi
         }
     }
 
+    val saveExtractedImage = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val bytes = extractedImageBytes
+        if (uri != null && bytes != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                        ?: error("Cannot create image file")
+                }
+            }.onSuccess { status = "Image exported. Edit it in an image editor, then choose it as the replacement." }
+                .onFailure { status = "Image export failed: ${it.message}" }
+        }
+        extractedImageBytes = null
+    }
+
     val pickReplacement = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
@@ -131,7 +146,7 @@ fun BookFileToolsScreen(contentPadding: androidx.compose.foundation.layout.Paddi
     ) {
         Text("PDF to EPUB", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Converts each PDF page into an EPUB chapter. Page appearance is preserved as an image; selectable PDF text is also included when available. Scanned pages remain readable, but OCR/reflow is not part of this first version.",
+            "Extracts selectable PDF text and embedded images as separate EPUB resources. Whole pages are not converted into JPEGs. Scanned PDFs without a text layer need a separate OCR pass.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Card(Modifier.fillMaxWidth()) {
@@ -149,7 +164,7 @@ fun BookFileToolsScreen(contentPadding: androidx.compose.foundation.layout.Paddi
 
         Text("EPUB image manager", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Open an EPUB, choose an embedded image, and replace it. The selected image keeps its original archive path, so the book's references stay intact. The source EPUB is never overwritten.",
+            "Extract an image to edit it in another app, then replace the original. Its archive path stays unchanged, so the book's references remain intact. The source EPUB is never overwritten.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Card(Modifier.fillMaxWidth()) {
@@ -177,6 +192,23 @@ fun BookFileToolsScreen(contentPadding: androidx.compose.foundation.layout.Paddi
                         }
                     }
                     Text("Selected: ${selectedImage ?: "none"}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = {
+                            val original = sourceEpub
+                            val path = selectedImage
+                            if (original != null && path != null) scope.launch {
+                                busy = true
+                                runCatching {
+                                    extractedImageBytes = withContext(Dispatchers.IO) {
+                                        EpubImageArchive.readImage(original, path)
+                                    }
+                                    saveExtractedImage.launch(path.substringAfterLast('/'))
+                                }.onFailure { status = "Image extraction failed: ${it.message}" }
+                                busy = false
+                            }
+                        },
+                        enabled = selectedImage != null && !busy,
+                    ) { Text("Extract image for editing") }
                     OutlinedButton(onClick = { pickReplacement.launch(arrayOf("image/*")) }, enabled = selectedImage != null && !busy) {
                         Text("Choose replacement image")
                     }
