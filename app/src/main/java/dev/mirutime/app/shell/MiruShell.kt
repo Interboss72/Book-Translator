@@ -151,6 +151,7 @@ import dev.mirutime.app.features.webview.data.WebViewLocalStorageSync
 import dev.mirutime.app.features.webview.ui.WebViewRoute
 import dev.mirutime.app.features.webview.ui.WebViewScreen
 import dev.mirutime.app.features.imagetranslator.ui.ImageTranslatorScreen
+import dev.mirutime.app.features.book.ui.BookFileToolsScreen
 
 private data class NavTab(val destination: MiruDestination, val icon: ImageVector)
 
@@ -169,7 +170,7 @@ private val Tabs = listOf(
     NavTab(MiruDestination.Library, Icons.Filled.MenuBook),
     NavTab(MiruDestination.Finder, Icons.Filled.Explore),
     NavTab(MiruDestination.Settings, Icons.Filled.Settings),
-    NavTab(MiruDestination.ImageTranslator, Icons.Filled.PhotoCamera),
+    NavTab(MiruDestination.FileTools, Icons.Filled.SwapHoriz),
 )
 
 // Raw IME height captured above the NavHost's imePadding, so screens that own
@@ -667,6 +668,7 @@ fun MiruShell(
                     },
                 )
             }
+            composable(MiruDestination.FileTools.route) { BookFileToolsScreen(contentPadding = padding) }
             composable(MiruDestination.ImageTranslator.route) {
                 ImageTranslatorScreen(contentPadding = padding, readerGraph = readerGraph)
             }
