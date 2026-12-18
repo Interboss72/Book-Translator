@@ -11,6 +11,9 @@ interface IPdfRenderService {
     // Renders one page into dst as JPEG; a failed render leaves dst empty.
     void renderPage(in ParcelFileDescriptor pdf, int pageIndex, int maxWidthPx, in ParcelFileDescriptor dst);
 
+    // Extracts embedded raster images used by a page into a ZIP archive. Entries are image files.
+    void extractPageImages(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
+
     // Extracts only the PDF text layer for one page as UTF-8. Empty output means
     // that the page has no extractable text; OCR is deliberately a separate step.
     void extractPageText(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
