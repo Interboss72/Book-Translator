@@ -1855,4 +1855,6 @@
     <string name="tool_pdf_desc">Kaydedilmiş çevirileri içeren PDF kopyasını kaydet</string>
     <string name="nav_image_translator">Görsel metni</string>
     <string name="nav_image_translator_desc">Görsellerdeki metni bu cihazda tanı</string>
+    <string name="nav_file_tools">Dosyalar</string>
+    <string name="nav_file_tools_desc">PDF dönüştürme ve EPUB görsellerini yönetme</string>
 </resources>
