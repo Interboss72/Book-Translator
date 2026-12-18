@@ -1882,4 +1882,6 @@
 
     <string name="nav_image_translator">Текст на фото</string>
     <string name="nav_image_translator_desc">Распознавание текста на изображениях</string>
+    <string name="nav_file_tools">Файлы</string>
+    <string name="nav_file_tools_desc">Конвертация PDF и управление картинками EPUB</string>
 </resources>
