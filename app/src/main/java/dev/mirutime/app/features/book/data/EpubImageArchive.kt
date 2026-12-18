@@ -52,6 +52,24 @@ object EpubImageArchive {
         return result
     }
 
+    /** Reads one image without extracting any archive path to disk. */
+    fun readImage(epub: File, entryPath: String): ByteArray {
+        require(entryPath.substringAfterLast('.', "").lowercase() in imageExtensions) {
+            "Selected archive entry is not an image"
+        }
+        ZipInputStream(FileInputStream(epub)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (entry.name == entryPath && !entry.isDirectory) {
+                    return zip.readBytes()
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        error("Image entry was not found in the EPUB")
+    }
+
     /** Rebuilds a new EPUB and replaces exactly one image entry. Source is never modified. */
     fun replaceImage(source: File, destination: File, entryPath: String, replacement: ByteArray) {
         require(replacement.isNotEmpty()) { "Replacement image is empty" }
