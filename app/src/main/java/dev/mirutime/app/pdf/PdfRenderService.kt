@@ -18,6 +18,9 @@ import java.io.FileOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 
 /**
  * Untrusted PDF parsing stays inside the isolated service. The service has no
@@ -245,6 +248,47 @@ class PdfRenderService : Service() {
                     "pdf_export_failed",
                     "error" to e::class.simpleName,
                 )
+            }
+        }
+
+        override fun extractPageImages(
+            pdf: ParcelFileDescriptor?,
+            pageIndex: Int,
+            dst: ParcelFileDescriptor?,
+        ) {
+            try {
+                requireNotNull(pdf).use { source ->
+                    requireNotNull(dst).use { target ->
+                        val duplicate = ParcelFileDescriptor.dup(source.fileDescriptor)
+                        AutoCloseInputStream(duplicate).use { input ->
+                            PDDocument.load(input).use { document ->
+                                require(pageIndex in 0 until document.numberOfPages) {
+                                    "Invalid PDF page index: $pageIndex"
+                                }
+                                val resources = document.getPage(pageIndex).resources
+                                FileOutputStream(target.fileDescriptor).use { raw ->
+                                    ZipOutputStream(raw).use { zip ->
+                                        var imageIndex = 0
+                                        for (name in resources.xObjectNames) {
+                                            val image = runCatching { resources.getXObject(name) as? PDImageXObject }
+                                                .getOrNull() ?: continue
+                                            val suffix = image.suffix?.lowercase()
+                                                ?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "bin"
+                                            val entryName = "image-%03d.%s".format(++imageIndex, suffix)
+                                            zip.putNextEntry(ZipEntry(entryName))
+                                            image.createInputStream().use { it.copyTo(zip) }
+                                            zip.closeEntry()
+                                        }
+                                        zip.finish()
+                                        zip.flush()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Throwable) {
+                MiruLog.event("pdf", "pdf_image_extract_failed", "page" to pageIndex, "error" to e::class.simpleName)
             }
         }
 
