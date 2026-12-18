@@ -29,4 +29,9 @@ enum class MiruDestination(
         titleRes = R.string.nav_settings,
         descriptionRes = R.string.nav_settings_desc,
     ),
+    ImageTranslator(
+        route = "image-translator",
+        titleRes = R.string.nav_image_translator,
+        descriptionRes = R.string.nav_image_translator_desc,
+    ),
 }
