@@ -1855,4 +1855,6 @@
     <string name="tool_pdf_desc">Eine Kopie dieses PDFs mit den gespeicherten Übersetzungen speichern</string>
     <string name="nav_image_translator">Bildtext</string>
     <string name="nav_image_translator_desc">Text in Bildern auf diesem Gerät erkennen</string>
+    <string name="nav_file_tools">Dateien</string>
+    <string name="nav_file_tools_desc">PDF-Konvertierung und Verwaltung von EPUB-Bildern</string>
 </resources>
