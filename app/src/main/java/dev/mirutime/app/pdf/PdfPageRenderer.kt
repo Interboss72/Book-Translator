@@ -160,6 +160,27 @@ class PdfPageRenderer(
         }
     }
 
+    /** Writes embedded image resources for one PDF page into a ZIP file. */
+    suspend fun extractPageImages(file: File, index: Int, outFile: File): Boolean {
+        withContext(Dispatchers.IO) { outFile.parentFile?.mkdirs() }
+        val extracted = call(false) { renderer ->
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pdf ->
+                ParcelFileDescriptor.open(
+                    outFile,
+                    ParcelFileDescriptor.MODE_CREATE or
+                        ParcelFileDescriptor.MODE_TRUNCATE or
+                        ParcelFileDescriptor.MODE_WRITE_ONLY,
+                ).use { dst ->
+                    renderer.extractPageImages(pdf, index, dst)
+                }
+            }
+            true
+        }
+        return extracted && withContext(Dispatchers.IO) {
+            outFile.isFile && outFile.length() > 0L
+        }
+    }
+
     /** Renders [index] into [outFile]; true only when a non-empty file landed. */
     suspend fun renderPage(
         file: File,
