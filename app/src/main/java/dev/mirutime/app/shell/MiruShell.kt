@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -149,6 +150,7 @@ import dev.mirutime.app.features.video.domain.chapterRoute
 import dev.mirutime.app.features.webview.data.WebViewLocalStorageSync
 import dev.mirutime.app.features.webview.ui.WebViewRoute
 import dev.mirutime.app.features.webview.ui.WebViewScreen
+import dev.mirutime.app.features.imagetranslator.ui.ImageTranslatorScreen
 
 private data class NavTab(val destination: MiruDestination, val icon: ImageVector)
 
@@ -167,6 +169,7 @@ private val Tabs = listOf(
     NavTab(MiruDestination.Library, Icons.Filled.MenuBook),
     NavTab(MiruDestination.Finder, Icons.Filled.Explore),
     NavTab(MiruDestination.Settings, Icons.Filled.Settings),
+    NavTab(MiruDestination.ImageTranslator, Icons.Filled.PhotoCamera),
 )
 
 // Raw IME height captured above the NavHost's imePadding, so screens that own
@@ -664,7 +667,7 @@ fun MiruShell(
                     },
                 )
             }
-            composable(MiruDestination.Library.route) {
+            composable(MiruDestination.ImageTranslator.route) {\n                ImageTranslatorScreen(contentPadding = padding)\n            }\n            composable(MiruDestination.Library.route) {
                 LibraryScreen(
                     contentPadding = padding,
                     readerGraph = readerGraph,
