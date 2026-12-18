@@ -160,6 +160,8 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.okhttp)
+    // On-device OCR for text embedded in ordinary images; image bytes stay local.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // PDFBox is used only inside PdfRenderService (isolated process).
     implementation(libs.pdfbox.android)
     // PDFBox loads this optional decoder reflectively for JPEG 2000 (JPX) images.
