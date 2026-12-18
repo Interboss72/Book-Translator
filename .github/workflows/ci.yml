@@ -1,6 +1,6 @@
 name: CI
 
-# Run the full validation suite for pull requests, feature-branch updates,
+ # Run the full validation suite for pull requests, feature-branch updates,
 # and manual dispatch. Releases run on v* tags.
 on:
   pull_request:
