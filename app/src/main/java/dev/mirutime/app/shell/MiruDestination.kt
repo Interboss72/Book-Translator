@@ -34,4 +34,9 @@ enum class MiruDestination(
         titleRes = R.string.nav_image_translator,
         descriptionRes = R.string.nav_image_translator_desc,
     ),
+    FileTools(
+        route = "file-tools",
+        titleRes = R.string.nav_file_tools,
+        descriptionRes = R.string.nav_file_tools_desc,
+    ),
 }
