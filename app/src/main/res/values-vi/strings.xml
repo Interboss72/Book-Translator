@@ -1839,4 +1839,6 @@
     <string name="tool_pdf_no_translations">Không tìm thấy bản dịch trang đã lưu</string>
     <string name="tool_pdf_no_pages">PDF không có trang nào</string>
     <string name="tool_pdf_desc">Lưu bản sao PDF này kèm các bản dịch đã lưu</string>
+    <string name="nav_image_translator">Văn bản hình ảnh</string>
+    <string name="nav_image_translator_desc">Nhận dạng văn bản trong ảnh trên thiết bị này</string>
 </resources>
