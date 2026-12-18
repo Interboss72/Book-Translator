@@ -1853,4 +1853,6 @@
     <string name="tool_pdf_no_translations">Kaydedilmiş sayfa çevirisi bulunamadı</string>
     <string name="tool_pdf_no_pages">PDF sayfa içermiyor</string>
     <string name="tool_pdf_desc">Kaydedilmiş çevirileri içeren PDF kopyasını kaydet</string>
+    <string name="nav_image_translator">Görsel metni</string>
+    <string name="nav_image_translator_desc">Görsellerdeki metni bu cihazda tanı</string>
 </resources>
