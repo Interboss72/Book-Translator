@@ -1867,4 +1867,6 @@
     <string name="tool_pdf_no_translations">Aucune traduction de page enregistrée n’a été trouvée</string>
     <string name="tool_pdf_no_pages">Le PDF ne contient aucune page</string>
     <string name="tool_pdf_desc">Enregistrer une copie de ce PDF avec les traductions enregistrées</string>
+    <string name="nav_image_translator">Texte dans l’image</string>
+    <string name="nav_image_translator_desc">Reconnaître le texte des images sur cet appareil</string>
 </resources>
