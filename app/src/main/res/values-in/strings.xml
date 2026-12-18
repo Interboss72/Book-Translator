@@ -1841,4 +1841,6 @@
     <string name="tool_pdf_desc">Simpan salinan PDF ini dengan terjemahan yang telah disimpan</string>
     <string name="nav_image_translator">Teks gambar</string>
     <string name="nav_image_translator_desc">Kenali teks dalam gambar di perangkat ini</string>
+    <string name="nav_file_tools">File</string>
+    <string name="nav_file_tools_desc">Konversi PDF dan pengelolaan gambar EPUB</string>
 </resources>
