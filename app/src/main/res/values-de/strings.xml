@@ -1853,4 +1853,6 @@
     <string name="tool_pdf_no_translations">Keine gespeicherten Seitenübersetzungen gefunden</string>
     <string name="tool_pdf_no_pages">Das PDF enthält keine Seiten</string>
     <string name="tool_pdf_desc">Eine Kopie dieses PDFs mit den gespeicherten Übersetzungen speichern</string>
+    <string name="nav_image_translator">Bildtext</string>
+    <string name="nav_image_translator_desc">Text in Bildern auf diesem Gerät erkennen</string>
 </resources>
