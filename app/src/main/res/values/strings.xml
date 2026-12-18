@@ -1860,4 +1860,6 @@
 
     <string name="nav_image_translator">Image text</string>
     <string name="nav_image_translator_desc">Recognize text in pictures on this device</string>
+    <string name="nav_file_tools">File Tools</string>
+    <string name="nav_file_tools_desc">Convert PDF and manage EPUB images</string>
 </resources>
