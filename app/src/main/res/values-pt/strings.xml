@@ -1868,4 +1868,6 @@
     <string name="tool_pdf_desc">Guardar uma cópia deste PDF com as traduções guardadas</string>
     <string name="nav_image_translator">Texto na imagem</string>
     <string name="nav_image_translator_desc">Reconhecer texto em imagens neste dispositivo</string>
+    <string name="nav_file_tools">Arquivos</string>
+    <string name="nav_file_tools_desc">Conversão de PDF e gerenciamento de imagens EPUB</string>
 </resources>
