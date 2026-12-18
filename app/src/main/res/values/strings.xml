@@ -1857,4 +1857,7 @@
     <string name="st_tr_pair_missing_toast">Translation is on for this book, but the language pair is not set. Choose both languages in the book translator.</string>
     <string name="st_manga_engine_stopped">Manga translation engine stopped: %1$s</string>
     <string name="st_manga_engine_stage_unknown">no stage recorded</string>
+
+    <string name="nav_image_translator">Image text</string>
+    <string name="nav_image_translator_desc">Recognize text in pictures on this device</string>
 </resources>
