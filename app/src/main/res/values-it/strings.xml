@@ -1867,4 +1867,6 @@
     <string name="tool_pdf_no_translations">Non sono state trovate traduzioni di pagina salvate</string>
     <string name="tool_pdf_no_pages">Il PDF non contiene pagine</string>
     <string name="tool_pdf_desc">Salva una copia di questo PDF con le traduzioni salvate</string>
+    <string name="nav_image_translator">Testo nell’immagine</string>
+    <string name="nav_image_translator_desc">Riconosci il testo nelle immagini su questo dispositivo</string>
 </resources>
