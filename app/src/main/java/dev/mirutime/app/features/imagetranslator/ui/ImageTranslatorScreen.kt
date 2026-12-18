@@ -38,7 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dev.mirutime.app.di.ReaderGraph
 import dev.mirutime.app.features.settings.data.AppSettings
@@ -83,7 +82,7 @@ fun ImageTranslatorScreen(contentPadding: PaddingValues, readerGraph: ReaderGrap
             displayBitmap = null
             status = "Открываю изображение…"
             val decoded = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                context.contentResolver.openInputStream(uri)?.use { input -> BitmapFactory.decodeStream(input) }
             }
             if (decoded == null) {
                 status = "Не удалось открыть изображение."
