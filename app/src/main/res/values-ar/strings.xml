@@ -1910,4 +1910,6 @@
     <string name="tool_pdf_desc">حفظ نسخة من ملف PDF هذا تتضمن الترجمات المحفوظة</string>
     <string name="nav_image_translator">نص الصورة</string>
     <string name="nav_image_translator_desc">التعرّف على النص داخل الصور على هذا الجهاز</string>
+    <string name="nav_file_tools">الملفات</string>
+    <string name="nav_file_tools_desc">تحويل PDF وإدارة صور EPUB</string>
 </resources>
