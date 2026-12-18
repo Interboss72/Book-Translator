@@ -1841,4 +1841,6 @@
     <string name="tool_pdf_desc">Lưu bản sao PDF này kèm các bản dịch đã lưu</string>
     <string name="nav_image_translator">Văn bản hình ảnh</string>
     <string name="nav_image_translator_desc">Nhận dạng văn bản trong ảnh trên thiết bị này</string>
+    <string name="nav_file_tools">Tệp</string>
+    <string name="nav_file_tools_desc">Chuyển đổi PDF và quản lý hình ảnh EPUB</string>
 </resources>
