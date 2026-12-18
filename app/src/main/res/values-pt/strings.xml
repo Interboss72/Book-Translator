@@ -1866,4 +1866,6 @@
     <string name="tool_pdf_no_translations">Não foram encontradas traduções de páginas guardadas</string>
     <string name="tool_pdf_no_pages">O PDF não contém páginas</string>
     <string name="tool_pdf_desc">Guardar uma cópia deste PDF com as traduções guardadas</string>
+    <string name="nav_image_translator">Texto na imagem</string>
+    <string name="nav_image_translator_desc">Reconhecer texto em imagens neste dispositivo</string>
 </resources>
