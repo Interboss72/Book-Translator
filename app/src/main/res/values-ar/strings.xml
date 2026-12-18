@@ -1908,4 +1908,6 @@
     <string name="tool_pdf_no_translations">لم يتم العثور على ترجمات صفحات محفوظة</string>
     <string name="tool_pdf_no_pages">لا يحتوي ملف PDF على صفحات</string>
     <string name="tool_pdf_desc">حفظ نسخة من ملف PDF هذا تتضمن الترجمات المحفوظة</string>
+    <string name="nav_image_translator">نص الصورة</string>
+    <string name="nav_image_translator_desc">التعرّف على النص داخل الصور على هذا الجهاز</string>
 </resources>
