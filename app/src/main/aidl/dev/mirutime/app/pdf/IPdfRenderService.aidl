@@ -9,15 +9,15 @@ interface IPdfRenderService {
     int pageCount(in ParcelFileDescriptor pdf);
 
     // Renders one page into dst as JPEG; a failed render leaves dst empty.
-    void renderPage(in ParcelFileDescriptor pdf, int pageIndex, int maxWidthPx, in ParcelFileDescriptor dst);
+    boolean renderPage(in ParcelFileDescriptor pdf, int pageIndex, int maxWidthPx, in ParcelFileDescriptor dst);
 
     // Extracts only the PDF text layer for one page as UTF-8. Empty output means
     // that the page has no extractable text; OCR is deliberately a separate step.
-    void extractPageText(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
+    boolean extractPageText(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
 
     // Extracts ordered text lines and their page-relative bounding boxes as UTF-8 JSON.
-    void extractPageTextLayout(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
+    boolean extractPageTextLayout(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
 
     // Writes translated text overlays into a copy of the original PDF. Overlay JSON is UTF-8.
-    void exportTranslatedPdf(in ParcelFileDescriptor pdf, in ParcelFileDescriptor overlays, in ParcelFileDescriptor dst);
+    boolean exportTranslatedPdf(in ParcelFileDescriptor pdf, in ParcelFileDescriptor overlays, in ParcelFileDescriptor dst);
 }
