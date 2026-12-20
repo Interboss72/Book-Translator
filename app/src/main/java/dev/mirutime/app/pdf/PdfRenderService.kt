@@ -46,7 +46,8 @@ class PdfRenderService : Service() {
             pageIndex: Int,
             maxWidthPx: Int,
             dst: ParcelFileDescriptor?,
-        ) {
+        ): Boolean {
+            var succeeded = false
             try {
                 requireNotNull(pdf).use { source ->
                     requireNotNull(dst).use { target ->
@@ -59,6 +60,7 @@ class PdfRenderService : Service() {
                                 try {
                                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                                     writeJpeg(bitmap, target)
+                        succeeded = true
                                 } finally {
                                     bitmap.recycle()
                                 }
@@ -69,13 +71,15 @@ class PdfRenderService : Service() {
             } catch (e: Throwable) {
                 MiruLog.event("pdf", "pdf_render_failed", "page" to pageIndex, "error" to e::class.simpleName)
             }
+            return succeeded
         }
 
         override fun extractPageTextLayout(
             pdf: ParcelFileDescriptor?,
             pageIndex: Int,
             dst: ParcelFileDescriptor?,
-        ) {
+        ): Boolean {
+            var succeeded = false
             try {
                 requireNotNull(pdf).use { source ->
                     requireNotNull(dst).use { target ->
@@ -135,19 +139,22 @@ class PdfRenderService : Service() {
                         FileOutputStream(target.fileDescriptor).use { output ->
                             output.write(json.toByteArray(Charsets.UTF_8))
                             output.flush()
+                        succeeded = true
                         }
                     }
                 }
             } catch (e: Throwable) {
                 MiruLog.event("pdf", "pdf_text_layout_failed", "page" to pageIndex, "error" to e::class.simpleName)
             }
+            return succeeded
         }
 
         override fun exportTranslatedPdf(
             pdf: ParcelFileDescriptor?,
             overlays: ParcelFileDescriptor?,
             dst: ParcelFileDescriptor?,
-        ) {
+        ): Boolean {
+            var succeeded = false
             try {
                 requireNotNull(pdf).use { source ->
                     requireNotNull(overlays).use { overlayFd ->
@@ -233,6 +240,7 @@ class PdfRenderService : Service() {
                                     FileOutputStream(target.fileDescriptor).use { output ->
                                         document.save(output)
                                         output.flush()
+                        succeeded = true
                                     }
                                 }
                             }
@@ -246,13 +254,15 @@ class PdfRenderService : Service() {
                     "error" to e::class.simpleName,
                 )
             }
+            return succeeded
         }
 
         override fun extractPageText(
             pdf: ParcelFileDescriptor?,
             pageIndex: Int,
             dst: ParcelFileDescriptor?,
-        ) {
+        ): Boolean {
+            var succeeded = false
             try {
                 requireNotNull(pdf).use { source ->
                     requireNotNull(dst).use { target ->
@@ -273,12 +283,14 @@ class PdfRenderService : Service() {
                         FileOutputStream(target.fileDescriptor).use { output ->
                             output.write(text.toByteArray(Charsets.UTF_8))
                             output.flush()
+                        succeeded = true
                         }
                     }
                 }
             } catch (e: Throwable) {
                 MiruLog.event("pdf", "pdf_text_extract_failed", "page" to pageIndex, "error" to e::class.simpleName)
             }
+            return succeeded
         }
     }
 
