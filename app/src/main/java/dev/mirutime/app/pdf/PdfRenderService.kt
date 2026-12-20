@@ -60,7 +60,7 @@ class PdfRenderService : Service() {
                                 try {
                                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                                     writeJpeg(bitmap, target)
-                        succeeded = true
+                                    succeeded = true
                                 } finally {
                                     bitmap.recycle()
                                 }
@@ -139,7 +139,7 @@ class PdfRenderService : Service() {
                         FileOutputStream(target.fileDescriptor).use { output ->
                             output.write(json.toByteArray(Charsets.UTF_8))
                             output.flush()
-                        succeeded = true
+                            succeeded = true
                         }
                     }
                 }
@@ -240,7 +240,7 @@ class PdfRenderService : Service() {
                                     FileOutputStream(target.fileDescriptor).use { output ->
                                         document.save(output)
                                         output.flush()
-                        succeeded = true
+                                        succeeded = true
                                     }
                                 }
                             }
