@@ -83,7 +83,6 @@ class PdfPageRenderer(
                         }
                     }
                 }
-                true
             }
             exported && withContext(Dispatchers.IO) {
                 outFile.isFile && outFile.length() > 0L
@@ -114,7 +113,6 @@ class PdfPageRenderer(
                         renderer.extractPageText(pdf, index, dst)
                     }
                 }
-                true
             }
             if (!extracted) null
             else withContext(Dispatchers.IO) {
@@ -145,7 +143,6 @@ class PdfPageRenderer(
                         renderer.extractPageTextLayout(pdf, index, dst)
                     }
                 }
-                true
             }
             if (!extracted) null
             else withContext(Dispatchers.IO) {
@@ -179,7 +176,6 @@ class PdfPageRenderer(
                     renderer.renderPage(pdf, index, maxWidthPx, dst)
                 }
             }
-            true
         }
         return rendered && withContext(Dispatchers.IO) {
             outFile.isFile && outFile.length() > 0L
