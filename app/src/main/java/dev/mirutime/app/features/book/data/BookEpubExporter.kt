@@ -49,6 +49,7 @@ class BookEpubExporter(
         { _, _ -> null },
     private val coverLoader: suspend (bookUrl: String) -> ByteArray? = { null },
     private val fetchImage: suspend (sourceId: String, url: String) -> ByteArray? = { _, _ -> null },
+    private val pdfPageImageLoader: suspend (url: String) -> ByteArray? = { _ -> null },
     private val translationsFor:
         suspend (bookUrl: String, chapterUrl: String, html: String) -> Map<Int, String>? =
         { _, _, _ -> null },
@@ -205,6 +206,8 @@ class BookEpubExporter(
                 imageByteLoader = { src ->
                     try {
                         when {
+                            src.startsWith("pdfpage://") -> pdfPageImageLoader(src)
+                                ?: throw IllegalStateException("Cannot render PDF page image: $src")
                             src.startsWith("file:") -> readFileUrlBytes(src)
                             src.startsWith("http://") || src.startsWith("https://") ->
                                 if (System.currentTimeMillis() > remoteImageDeadline) {
@@ -217,7 +220,10 @@ class BookEpubExporter(
                         }
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        if (src.startsWith("pdfpage://")) {
+                            throw IllegalStateException("Cannot export PDF page image: $src", e)
+                        }
                         null
                     }
                 },
