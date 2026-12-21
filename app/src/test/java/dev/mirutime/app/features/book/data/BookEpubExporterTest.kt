@@ -773,7 +773,7 @@ class BookEpubExporterTest {
         val chapter = entries.getValue("OEBPS/chapter-001.xhtml").toString(Charsets.UTF_8)
         assertTrue(chapter.contains("images/chapter-001-img-0.jpg"))
         assertTrue(entries.containsKey("OEBPS/images/chapter-001-img-0.jpg"))
-        assertContentEquals(jpeg, entries.getValue("OEBPS/images/chapter-001-img-0.jpg"))
+        assertTrue(jpeg.contentEquals(entries.getValue("OEBPS/images/chapter-001-img-0.jpg")))
         assertTrue(chapter.indexOf("Before scan") < chapter.indexOf("chapter-001-img-0.jpg"))
         assertTrue(chapter.indexOf("chapter-001-img-0.jpg") < chapter.indexOf("After scan"))
     }
