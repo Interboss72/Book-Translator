@@ -614,6 +614,10 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
                 }
                 file?.takeIf { it.isFile }?.readText()
             },
+            pdfPageImageLoader = { url ->
+                readerGraph.pdfPageFile(url)?.takeIf { it.isFile && it.length() in 1..32L * 1024 * 1024 }
+                    ?.readBytes()
+            },
             coverLoader = { bookUrl ->
                 libraryRepository.book(bookUrl)?.bookId?.let { coverStore.localCoverBytes(it) }
             },
