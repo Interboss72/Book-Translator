@@ -25,6 +25,7 @@ import dev.mirutime.app.features.local.data.naturalSortKey
 import dev.mirutime.app.features.reader.data.MaxPdfPages
 import dev.mirutime.app.features.reader.data.pdfPageRefs
 import dev.mirutime.app.pdf.PdfPageRenderer
+import dev.mirutime.app.pdf.pdfPageLayoutToHtml
 import dev.mirutime.data.library.BookEntity
 import dev.mirutime.data.library.BookTagEntity
 import dev.mirutime.data.library.ChapterBodyEntity
@@ -735,6 +736,7 @@ class LocalBookImporter(
         size: Long,
         sha256: String,
         target: String,
+        bookDir: String,
         timestamp: Long,
         addToLibrary: Boolean,
         origin: ImportOrigin?,
@@ -764,15 +766,53 @@ class LocalBookImporter(
         val chapterId = library.replaceChapters(bookId, listOf(seed), timestamp)
             .firstOrNull { it.idx == seed.index }?.chapterId
             ?: throw IllegalStateException("Missing PDF chapter")
+        val pageRefs = pdfPageRefs(bookId, pageCount)
         library.saveChapterPage(
             ChapterPageEntity(
                 chapterId = chapterId,
                 format = "pdf",
-                pagePathsJson = JSONArray(pdfPageRefs(bookId, pageCount)).toString(),
+                pagePathsJson = JSONArray(pageRefs).toString(),
                 totalBytes = 0,
                 parserVersion = FolderParserVersion,
             ),
         )
+
+        // Keep readable text as real HTML paragraphs. Pages with absent or
+        // damaged font maps remain linked to their original rendered PDF page.
+        val html = buildString {
+            var readablePages = 0
+            for (pageIndex in 0 until pageCount) {
+                currentCoroutineContext().ensureActive()
+                val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
+                val pageHtml = layout?.let(::pdfPageLayoutToHtml)
+                if (pageHtml != null) {
+                    append(pageHtml)
+                    readablePages++
+                } else {
+                    append("<p><img src=\"")
+                    append(pageRefs[pageIndex])
+                    append("\"/></p>")
+                }
+            }
+            if (readablePages > 0) {
+                val bodyPath = "$bookDir/chapters/$chapterId.html"
+                val bytes = toString().encodeToByteArray()
+                fileSystem.write(bodyPath, bytes)
+                if (!fileSystem.exists(bodyPath)) {
+                    throw IllegalStateException("Cannot write PDF chapter text")
+                }
+                library.saveChapterBody(
+                    ChapterBodyEntity(
+                        chapterId = chapterId,
+                        format = "html",
+                        path = bodyPath,
+                        bytes = bytes.size.toLong(),
+                        sha256 = sha256Hex(bytes),
+                        fetchedAt = timestamp,
+                    ),
+                )
+            }
+        }
         library.updateTotalChapters(bookId, 1)
         storeCover(bookId, pdfCoverBytes(file))
         PersistedBook(bookId, title)
