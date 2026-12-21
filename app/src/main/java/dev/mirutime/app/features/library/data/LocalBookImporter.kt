@@ -780,39 +780,38 @@ class LocalBookImporter(
 
         // Keep readable text as real HTML paragraphs. Pages with absent or
         // damaged font maps remain linked to their original rendered PDF page.
-        val html = buildString {
-            var readablePages = 0
-            for (pageIndex in 0 until pageCount) {
-                currentCoroutineContext().ensureActive()
-                val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
-                val pageHtml = layout?.let(::pdfPageLayoutToHtml)
-                if (pageHtml != null) {
-                    append(pageHtml)
-                    readablePages++
-                } else {
-                    append("<p><img src=\"")
-                    append(pageRefs[pageIndex])
-                    append("\"/></p>")
-                }
+        val html = StringBuilder()
+        var readablePages = 0
+        for (pageIndex in 0 until pageCount) {
+            currentCoroutineContext().ensureActive()
+            val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
+            val pageHtml = layout?.let(::pdfPageLayoutToHtml)
+            if (pageHtml != null) {
+                html.append(pageHtml)
+                readablePages++
+            } else {
+                html.append("<p><img src=\"")
+                    .append(pageRefs[pageIndex])
+                    .append("\"/></p>")
             }
-            if (readablePages > 0) {
-                val bodyPath = "$bookDir/chapters/$chapterId.html"
-                val bytes = toString().encodeToByteArray()
-                fileSystem.write(bodyPath, bytes)
-                if (!fileSystem.exists(bodyPath)) {
-                    throw IllegalStateException("Cannot write PDF chapter text")
-                }
-                library.saveChapterBody(
-                    ChapterBodyEntity(
-                        chapterId = chapterId,
-                        format = "html",
-                        path = bodyPath,
-                        bytes = bytes.size.toLong(),
-                        sha256 = sha256Hex(bytes),
-                        fetchedAt = timestamp,
-                    ),
-                )
+        }
+        if (readablePages > 0) {
+            val bodyPath = "$bookDir/chapters/$chapterId.html"
+            val bytes = html.toString().encodeToByteArray()
+            fileSystem.write(bodyPath, bytes)
+            if (!fileSystem.exists(bodyPath)) {
+                throw IllegalStateException("Cannot write PDF chapter text")
             }
+            library.saveChapterBody(
+                ChapterBodyEntity(
+                    chapterId = chapterId,
+                    format = "html",
+                    path = bodyPath,
+                    bytes = bytes.size.toLong(),
+                    sha256 = sha256Hex(bytes),
+                    fetchedAt = timestamp,
+                ),
+            )
         }
         library.updateTotalChapters(bookId, 1)
         storeCover(bookId, pdfCoverBytes(file))
