@@ -17,7 +17,18 @@ class PdfTextQualityTest {
     }
 
     @Test
-    fun `rejects punctuation and isolated fragments from broken font maps`() {
+    fun `rejects broken font mapping with Latin extended glyphs`() {
+        val result = PdfTextQuality.assess(
+            listOf(
+                PdfPageTextLine("ȿɥɟɧɚ ȼɥɚɞɢɦɢɪɨɜɧɚ Ʉɨɪɫɭɧ ɉɫɨɪɢɚɡ ɋɬɚɪɢɧɧɵɟ ɢ ɫɨɜɪɟɦɟɧɧɵɟ ɦɟɬɨɞɵ ɥɟɱɟɧɢɹ", 0f, 0f, 300f, 12f, 12f),
+                PdfPageTextLine("Ɂɧɚɱɢɬɟɥɶɧɚɹ ɪɚɫɩɪɨɫɬɪɚɧɟɧɧɨɫɬɶ ɩɫɨɪɢɚɡɚ ɫɪɟɞɢ ɧɚɫɟɥɟɧɢɹ", 0f, 20f, 300f, 12f, 12f),
+            ),
+        )
+        assertFalse(result.usable)
+    }
+
+    @Test
+    fun `rejects punctuation and isolated fragments`() {
         val result = PdfTextQuality.assess(
             listOf(
                 PdfPageTextLine("(l . . .). « »", 0f, 0f, 100f, 12f, 12f),
