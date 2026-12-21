@@ -483,6 +483,10 @@ class ReaderGraph(
         )
     }
 
+    /** Resolves an imported PDF page for EPUB export as well as reader display. */
+    suspend fun pdfPageFile(url: String): java.io.File? =
+        if (url.startsWith(PdfPageUrlScheme)) pdfPageFiles?.file(url) else null
+
     override suspend fun mangaPageFile(url: String): java.io.File? =
         if (url.startsWith(PdfPageUrlScheme)) {
             pdfPageFiles?.file(url)
