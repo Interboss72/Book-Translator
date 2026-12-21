@@ -750,4 +750,47 @@ class BookEpubExporterTest {
         }
         assertEquals(EpubExportResult.NoChapters, result)
     }
+
+    @Test
+    fun `pdf page references are rendered and embedded in epub`() = runBlocking {
+        val provider = FakeProvider(
+            details(listOf(chapter(1))),
+            mapOf(1 to content(1, "<p>Before scan</p><p><img src=\"pdfpage://42/0\"/></p><p>After scan</p>")),
+        )
+        val out = ByteArrayOutputStream()
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x01)
+        val result = BookEpubExporter(
+            provider,
+            chapterBodyLoader = { _, _ -> "<p>Before scan</p><p><img src=\"pdfpage://42/0\"/></p><p>After scan</p>" },
+            pdfPageImageLoader = { url ->
+                assertEquals("pdfpage://42/0", url)
+                jpeg
+            },
+        ).export("test://book", includeTranslation = false, outputStream = out)
+
+        assertTrue(result is EpubExportResult.Success)
+        val entries = unzip(out.toByteArray())
+        val chapter = entries.getValue("OEBPS/chapter-001.xhtml").toString(Charsets.UTF_8)
+        assertTrue(chapter.contains("images/chapter-001-img-0.jpg"))
+        assertTrue(entries.containsKey("OEBPS/images/chapter-001-img-0.jpg"))
+        assertContentEquals(jpeg, entries.getValue("OEBPS/images/chapter-001-img-0.jpg"))
+        assertTrue(chapter.indexOf("Before scan") < chapter.indexOf("chapter-001-img-0.jpg"))
+        assertTrue(chapter.indexOf("chapter-001-img-0.jpg") < chapter.indexOf("After scan"))
+    }
+
+    @Test
+    fun `unrenderable pdf page fails epub export instead of leaving a broken reference`() = runBlocking {
+        val provider = FakeProvider(
+            details(listOf(chapter(1))),
+            mapOf(1 to content(1, "<p><img src=\"pdfpage://42/9\"/></p>")),
+        )
+        val result = BookEpubExporter(
+            provider,
+            chapterBodyLoader = { _, _ -> "<p><img src=\"pdfpage://42/9\"/></p>" },
+            pdfPageImageLoader = { null },
+        ).export("test://book", includeTranslation = false, outputStream = ByteArrayOutputStream())
+
+        assertTrue(result is EpubExportResult.Failure)
+    }
+
 }
