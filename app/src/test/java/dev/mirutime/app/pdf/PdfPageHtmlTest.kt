@@ -1,0 +1,81 @@
+package dev.mirutime.app.pdf
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PdfPageHtmlTest {
+    private fun line(
+        text: String,
+        left: Float = 40f,
+        top: Float,
+        width: Float = 220f,
+        height: Float = 10f,
+    ) = PdfPageTextLine(text, left, top, width, height, 10f)
+
+    @Test
+    fun `single column lines become paragraphs not preformatted text`() {
+        val layout = PdfPageTextLayout(
+            pageWidth = 600f,
+            pageHeight = 800f,
+            rotation = 0,
+            lines = listOf(
+                line("First line of a sentence", top = 30f),
+                line("continues on the next baseline.", top = 43f),
+                line("A separate paragraph follows.", top = 75f),
+            ),
+        )
+
+        assertEquals(
+            "<p>First line of a sentence continues on the next baseline.</p>" +
+                "<p>A separate paragraph follows.</p>",
+            pdfPageLayoutToHtml(layout),
+        )
+    }
+
+    @Test
+    fun `html metacharacters are escaped`() {
+        val layout = PdfPageTextLayout(
+            600f,
+            800f,
+            0,
+            listOf(
+                line("A readable sentence with <tags> & \"quotes\".", top = 30f),
+            ),
+        )
+
+        assertEquals(
+            "<p>A readable sentence with &lt;tags&gt; &amp; &quot;quotes&quot;.</p>",
+            pdfPageLayoutToHtml(layout),
+        )
+    }
+
+    @Test
+    fun `parallel columns are rejected instead of interleaved`() {
+        val layout = PdfPageTextLayout(
+            600f,
+            800f,
+            0,
+            listOf(
+                line("Left column starts with enough readable text", left = 35f, top = 30f, width = 210f),
+                line("Right column starts with enough readable text", left = 330f, top = 31f, width = 210f),
+                line("Left column continues with another readable line", left = 35f, top = 48f, width = 210f),
+                line("Right column continues with another readable line", left = 330f, top = 49f, width = 210f),
+            ),
+        )
+
+        assertNull(pdfPageLayoutToHtml(layout))
+    }
+
+    @Test
+    fun `unusable extracted text is rejected`() {
+        val layout = PdfPageTextLayout(
+            600f,
+            800f,
+            0,
+            listOf(line("x 7 q % 4 z", top = 30f)),
+        )
+
+        assertNull(pdfPageLayoutToHtml(layout))
+    }
+}
