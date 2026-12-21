@@ -714,6 +714,7 @@ class LocalBookImporter(
             size = size,
             sha256 = sha256,
             target = target,
+            bookDir = bookDir,
             timestamp = timestamp,
             addToLibrary = addToLibrary,
             origin = origin,
