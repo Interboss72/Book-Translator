@@ -130,6 +130,40 @@ android {
     }
 }
 
+// Prepare offline Tesseract models for both CI and ordinary local Termux builds.
+// Existing non-empty files are kept, so subsequent builds work fully offline.
+val prepareTesseractData = tasks.register("prepareTesseractData") {
+    val modelDir = layout.projectDirectory.dir("src/main/assets/tessdata")
+    outputs.files("rus.traineddata", "eng.traineddata")
+    doLast {
+        val directory = modelDir.asFile.apply { mkdirs() }
+        mapOf(
+            "rus" to "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata",
+            "eng" to "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata",
+        ).forEach { (language, source) ->
+            val target = File(directory, "$language.traineddata")
+            if (!target.isFile || target.length() == 0L) {
+                val temporary = File(directory, "$language.traineddata.download")
+                try {
+                    java.net.URL(source).openConnection().apply {
+                        connectTimeout = 20_000
+                        readTimeout = 60_000
+                    }.getInputStream().use { input -> temporary.outputStream().use(input::copyTo) }
+                    check(temporary.length() > 100_000L) { "Downloaded Tesseract model is unexpectedly small: $language" }
+                    check(temporary.renameTo(target)) { "Cannot install Tesseract model: $language" }
+                } finally {
+                    temporary.delete()
+                }
+            }
+            check(target.isFile && target.length() > 100_000L) { "Missing or invalid Tesseract model: $language" }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(prepareTesseractData)
+}
+
 dependencies {
     "mangaImplementation"(project(":manga-translate"))
     implementation(project(":ui-kit"))
