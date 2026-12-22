@@ -181,6 +181,7 @@ private const val MAX_PAGE_BYTES = 32L * 1024 * 1024
 private const val IMPORT_SPACE_RESERVE = 16L * 1024 * 1024
 
 private const val PDF_COVER_WIDTH = 1600
+private const val PDF_OCR_WIDTH = 2600
 
 
 internal fun sha256Hex(bytes: ByteArray): String =
