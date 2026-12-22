@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.net.URL
 
 plugins {
     // AGP 9.4 has built-in Kotlin support: org.jetbrains.kotlin.android must
@@ -145,10 +146,11 @@ val prepareTesseractData = tasks.register("prepareTesseractData") {
             if (!target.isFile || target.length() == 0L) {
                 val temporary = File(directory, "$language.traineddata.download")
                 try {
-                    java.net.URL(source).openConnection().apply {
-                        connectTimeout = 20_000
-                        readTimeout = 60_000
-                    }.getInputStream().use { input -> temporary.outputStream().use(input::copyTo) }
+                    val connection = URL(source).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 20_000
+                    connection.readTimeout = 60_000
+                    connection.inputStream.use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
+                    connection.disconnect()
                     check(temporary.length() > 100_000L) { "Downloaded Tesseract model is unexpectedly small: $language" }
                     check(temporary.renameTo(target)) { "Cannot install Tesseract model: $language" }
                 } finally {
