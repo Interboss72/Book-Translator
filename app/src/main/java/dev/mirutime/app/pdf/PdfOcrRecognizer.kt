@@ -1,80 +1,37 @@
 package dev.mirutime.app.pdf
-
+import android.content.ComponentName
 import android.content.Context
-import android.graphics.BitmapFactory
-import com.googlecode.tesseract.android.TessBaseAPI
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-
-/**
- * Local OCR adapter. Language data is installed under filesDir/tessdata by
- * the app's model installer before this class is used.
- *
- * Coordinates returned by Tesseract are pixels in the rendered page bitmap.
- */
+import kotlinx.coroutines.withTimeoutOrNull
 class PdfOcrRecognizer(context: Context) {
-    private val appContext = context.applicationContext
-
-    suspend fun recognize(imageFile: File): PdfPageTextLayout? = withContext(Dispatchers.IO) {
-        require(imageFile.isFile && imageFile.length() > 0L) { "OCR input image is missing" }
-        val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
-            ?: throw IllegalStateException("Cannot decode rendered PDF page for OCR")
-        val tessdata = File(appContext.filesDir, "tessdata").apply { mkdirs() }
-        listOf("rus", "eng").forEach { language ->
-            val target = File(tessdata, "$language.traineddata")
-            if (!target.isFile || target.length() == 0L) {
-                appContext.assets.open("tessdata/$language.traineddata").use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
-            require(target.isFile && target.length() > 0L) { "OCR model $language is missing" }
-        }
-
-        val api = TessBaseAPI()
-        try {
-            check(api.init(appContext.filesDir.absolutePath + "/", "rus+eng", TessBaseAPI.OEM_LSTM_ONLY)) {
-                "Cannot initialize offline OCR engine"
-            }
-            api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
-            api.setImage(bitmap)
-            // Force recognition before opening the iterator.
-            val recognized = api.getUTF8Text().orEmpty()
-            if (recognized.isBlank()) return@withContext null
-
-            val iterator = api.resultIterator ?: return@withContext null
-            val lines = mutableListOf<PdfPageTextLine>()
-            try {
-                iterator.begin()
-                do {
-                    val text = iterator.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
-                        ?.trim().orEmpty()
-                    val bounds = iterator.getBoundingBox(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
-                    if (text.isNotBlank() && bounds.size >= 4 && bounds[2] > bounds[0] && bounds[3] > bounds[1]) {
-                        lines += PdfPageTextLine(
-                            text = text,
-                            left = bounds[0].toFloat(),
-                            top = bounds[1].toFloat(),
-                            width = (bounds[2] - bounds[0]).toFloat(),
-                            height = (bounds[3] - bounds[1]).toFloat(),
-                            fontSize = (bounds[3] - bounds[1]).toFloat(),
-                        )
-                    }
-                } while (iterator.next(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE))
-            } finally {
-                iterator.delete()
-            }
-            if (lines.isEmpty()) null else PdfPageTextLayout(
-                pageWidth = bitmap.width.toFloat(),
-                pageHeight = bitmap.height.toFloat(),
-                rotation = 0,
-                lines = lines,
-            )
-        } finally {
-            api.recycle()
-            bitmap.recycle()
-        }
+ private val appContext=context.applicationContext
+ suspend fun recognize(imageFile: File): PdfPageTextLayout? = withContext(Dispatchers.IO) {
+  require(imageFile.isFile && imageFile.length()>0L) { "OCR input image is missing" }
+  val output=File.createTempFile("pdf-ocr-",".json",appContext.cacheDir)
+  try {
+   val ready=CompletableDeferred<IPdfOcrService?>()
+   val connection=object:ServiceConnection {
+    override fun onServiceConnected(name:ComponentName?, binder:IBinder?) { ready.complete(binder?.let { IPdfOcrService.Stub.asInterface(it) }) }
+    override fun onServiceDisconnected(name:ComponentName?) {}
+    override fun onBindingDied(name:ComponentName?) { ready.complete(null) }
+    override fun onNullBinding(name:ComponentName?) { ready.complete(null) }
+   }
+   check(appContext.bindService(Intent(appContext,PdfOcrService::class.java),connection,Context.BIND_AUTO_CREATE)) { "Cannot start offline OCR service" }
+   try {
+    val svc=withTimeoutOrNull(10000L) { ready.await() } ?: error("OCR service did not connect")
+    val ok=ParcelFileDescriptor.open(imageFile,ParcelFileDescriptor.MODE_READ_ONLY).use { src ->
+     ParcelFileDescriptor.open(output,ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or ParcelFileDescriptor.MODE_WRITE_ONLY).use { dst -> svc.recognize(src,dst) }
     }
+    check(ok && output.length()>0L) { "Offline OCR failed" }
+    PdfPageTextLayout.fromJson(output.readText(Charsets.UTF_8)) ?: error("OCR returned invalid layout")
+   } finally { runCatching { appContext.unbindService(connection) } }
+  } finally { output.delete() }
+ }
 }
