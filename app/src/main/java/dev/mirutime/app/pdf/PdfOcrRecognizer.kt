@@ -41,7 +41,7 @@ class PdfOcrRecognizer(context: Context) {
             api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
             api.setImage(bitmap)
             // Force recognition before opening the iterator.
-            val recognized = api.uTF8Text.orEmpty()
+            val recognized = api.getUTF8Text().orEmpty()
             if (recognized.isBlank()) return@withContext null
 
             val iterator = api.resultIterator ?: return@withContext null
