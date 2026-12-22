@@ -25,6 +25,7 @@ import dev.mirutime.app.features.local.data.naturalSortKey
 import dev.mirutime.app.features.reader.data.MaxPdfPages
 import dev.mirutime.app.features.reader.data.pdfPageRefs
 import dev.mirutime.app.pdf.PdfPageRenderer
+import dev.mirutime.app.pdf.PdfOcrRecognizer
 import dev.mirutime.app.pdf.pdfPageLayoutToHtml
 import dev.mirutime.data.library.BookEntity
 import dev.mirutime.data.library.BookTagEntity
@@ -441,6 +442,7 @@ class LocalBookImporter(
     // One renderer for the whole app: the reader uses the same bound service,
     // so an import never starts a second isolated process.
     private val pdfRenderer: PdfPageRenderer,
+    private val pdfOcr: PdfOcrRecognizer = PdfOcrRecognizer(context),
 ) : LocalImportPort {
     private val resolver = context.applicationContext.contentResolver
 
@@ -790,9 +792,21 @@ class LocalBookImporter(
                 html.append(pageHtml)
                 readablePages++
             } else {
-                html.append("<p><img src=\"")
-                    .append(pageRefs[pageIndex])
-                    .append("\"/></p>")
+                // Missing or corrupt text layers are recognized locally, not imported as page screenshots.
+                val ocrImage = File(context.cacheDir, "pdf-ocr-$bookId-$pageIndex.jpg")
+                try {
+                    if (!pdfRenderer.renderPage(file, pageIndex, PDF_OCR_WIDTH, ocrImage)) {
+                        throw IllegalStateException("Cannot render PDF page \${pageIndex + 1} for OCR")
+                    }
+                    val ocrLayout = pdfOcr.recognize(ocrImage)
+                        ?: throw IllegalStateException("OCR found no readable text on PDF page \${pageIndex + 1}")
+                    val ocrHtml = pdfPageLayoutToHtml(ocrLayout)
+                        ?: throw IllegalStateException("OCR output is not usable on PDF page \${pageIndex + 1}")
+                    html.append(ocrHtml)
+                    readablePages++
+                } finally {
+                    ocrImage.delete()
+                }
             }
         }
         if (readablePages > 0) {
