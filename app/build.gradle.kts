@@ -160,7 +160,7 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.okhttp)
-    // PDFBox is used only inside PdfRenderService (isolated process).
+    // Offline OCR runs in a dedicated non-isolated service process.\n    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")\n    // PDFBox is used only inside PdfRenderService (isolated process).
     implementation(libs.pdfbox.android)
     // PDFBox loads this optional decoder reflectively for JPEG 2000 (JPX) images.
     implementation(libs.jp2.android)
