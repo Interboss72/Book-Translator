@@ -28,7 +28,7 @@ class PdfOcrService : Service() {
       val lines=JSONArray(); val confidence=mutableListOf<Float>()
       try { iterator.begin(); do {
        val text=iterator.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)?.trim().orEmpty()
-       val b=iterator.getBoundingBox(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE); val c=iterator.getConfidence(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
+       val b=iterator.getBoundingBox(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE); val c=iterator.confidence(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
        if(text.isNotBlank() && b.size>=4 && b[2]>b[0] && b[3]>b[1]) { confidence+=c; lines.put(JSONObject().put("text",text).put("left",b[0]).put("top",b[1]).put("width",b[2]-b[0]).put("height",b[3]-b[1]).put("fontSize",b[3]-b[1])) }
       } while(iterator.next(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)) } finally { iterator.delete() }
       check(lines.length()>=3) { "OCR found too few readable lines" }
