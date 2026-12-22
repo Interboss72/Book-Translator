@@ -52,6 +52,21 @@ jobs:
           path: mirutime-data/schemas/dev.mirutime.data.library.LibraryDatabase/17.json
           if-no-files-found: error
 
+      # Bundle Tesseract's fast Russian and English LSTM models into the APK.
+      # The installed app performs OCR fully offline; no first-run download is needed.
+      - name: Prepare offline OCR language data
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/tessdata
+          curl --fail --location --retry 3 \\
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata \\
+            -o app/src/main/assets/tessdata/rus.traineddata
+          curl --fail --location --retry 3 \\
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata \\
+            -o app/src/main/assets/tessdata/eng.traineddata
+          test -s app/src/main/assets/tessdata/rus.traineddata
+          test -s app/src/main/assets/tessdata/eng.traineddata
+
       - name: Build and test
         run: |
           chmod +x gradlew
