@@ -796,12 +796,12 @@ class LocalBookImporter(
                 val ocrImage = File(context.cacheDir, "pdf-ocr-$bookId-$pageIndex.jpg")
                 try {
                     if (!pdfRenderer.renderPage(file, pageIndex, PDF_OCR_WIDTH, ocrImage)) {
-                        throw IllegalStateException("Cannot render PDF page \${pageIndex + 1} for OCR")
+                        throw IllegalStateException("Cannot render PDF page ${pageIndex + 1} for OCR")
                     }
                     val ocrLayout = pdfOcr.recognize(ocrImage)
-                        ?: throw IllegalStateException("OCR found no readable text on PDF page \${pageIndex + 1}")
+                        ?: throw IllegalStateException("OCR found no readable text on PDF page ${pageIndex + 1}")
                     val ocrHtml = pdfPageLayoutToHtml(ocrLayout)
-                        ?: throw IllegalStateException("OCR output is not usable on PDF page \${pageIndex + 1}")
+                        ?: throw IllegalStateException("OCR output is not usable on PDF page ${pageIndex + 1}")
                     html.append(ocrHtml)
                     readablePages++
                 } finally {
