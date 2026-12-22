@@ -58,15 +58,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/main/assets/tessdata
-          curl --fail --location --retry 3 \
-            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata \\
-            -o app/src/main/assets/tessdata/rus.traineddata
-          curl --fail --location --retry 3 \
-            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata \\
-            -o app/src/main/assets/tessdata/eng.traineddata
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/rus.traineddata" --output app/src/main/assets/tessdata/rus.traineddata
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata" --output app/src/main/assets/tessdata/eng.traineddata
           test -s app/src/main/assets/tessdata/rus.traineddata
           test -s app/src/main/assets/tessdata/eng.traineddata
-
       - name: Build and test
         run: |
           chmod +x gradlew
