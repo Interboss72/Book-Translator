@@ -103,6 +103,10 @@
             android:name=".pdf.PdfRenderService"
             android:exported="false"
             android:isolatedProcess="true" />
+        <service
+            android:name=".pdf.PdfOcrService"
+            android:exported="false"
+            android:process=":pdf_ocr" />
 
         <!-- Offline video: media3 DownloadManager runs in a dataSync FGS. -->
         <service
