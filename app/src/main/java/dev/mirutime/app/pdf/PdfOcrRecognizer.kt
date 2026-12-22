@@ -22,9 +22,16 @@ class PdfOcrRecognizer(context: Context) {
         require(imageFile.isFile && imageFile.length() > 0L) { "OCR input image is missing" }
         val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
             ?: throw IllegalStateException("Cannot decode rendered PDF page for OCR")
-        val tessdata = File(appContext.filesDir, "tessdata")
-        require(File(tessdata, "rus.traineddata").isFile) { "Russian OCR model is missing" }
-        require(File(tessdata, "eng.traineddata").isFile) { "English OCR model is missing" }
+        val tessdata = File(appContext.filesDir, "tessdata").apply { mkdirs() }
+        listOf("rus", "eng").forEach { language ->
+            val target = File(tessdata, "$language.traineddata")
+            if (!target.isFile || target.length() == 0L) {
+                appContext.assets.open("tessdata/$language.traineddata").use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            require(target.isFile && target.length() > 0L) { "OCR model $language is missing" }
+        }
 
         val api = TessBaseAPI()
         try {
