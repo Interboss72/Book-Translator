@@ -4,11 +4,15 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.pdf.PdfRenderer
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.contentstream.PDFGraphicsStreamEngine
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -18,6 +22,8 @@ import java.io.FileOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Untrusted PDF parsing stays inside the isolated service. The service has no
@@ -145,6 +151,128 @@ class PdfRenderService : Service() {
                 }
             } catch (e: Throwable) {
                 MiruLog.event("pdf", "pdf_text_layout_failed", "page" to pageIndex, "error" to e::class.simpleName)
+            }
+            return succeeded
+        }
+
+        override fun extractPageImages(
+            pdf: ParcelFileDescriptor?,
+            pageIndex: Int,
+            dst: ParcelFileDescriptor?,
+        ): Boolean {
+            var succeeded = false
+            try {
+                requireNotNull(pdf).use { source ->
+                    requireNotNull(dst).use { target ->
+                        val duplicate = ParcelFileDescriptor.dup(source.fileDescriptor)
+                        val entries = org.json.JSONArray()
+                        val assets = mutableListOf<Pair<String, ByteArray>>()
+                        AutoCloseInputStream(duplicate).use { input ->
+                            PDDocument.load(input).use { document ->
+                                if (pageIndex !in 0 until document.numberOfPages) {
+                                    throw IndexOutOfBoundsException("page $pageIndex")
+                                }
+                                val page = document.getPage(pageIndex)
+                                val crop = page.cropBox
+                                val rotation = ((page.rotation % 360) + 360) % 360
+                                val displayWidth = if (rotation == 90 || rotation == 270) crop.height else crop.width
+                                val displayHeight = if (rotation == 90 || rotation == 270) crop.width else crop.height
+                                var order = 0
+                                val engine = object : PDFGraphicsStreamEngine(page) {
+                                    override fun drawImage(pdImage: PDImage) {
+                                        val matrix = graphicsState.currentTransformationMatrix
+                                        val corners = listOf(
+                                            matrix.transformPoint(0f, 0f),
+                                            matrix.transformPoint(1f, 0f),
+                                            matrix.transformPoint(0f, 1f),
+                                            matrix.transformPoint(1f, 1f),
+                                        )
+                                        fun map(point: PointF): PointF {
+                                            val x = point.x - crop.lowerLeftX
+                                            val y = crop.upperRightY - point.y
+                                            return when (rotation) {
+                                                90 -> PointF(crop.height - y, x)
+                                                180 -> PointF(crop.width - x, crop.height - y)
+                                                270 -> PointF(y, crop.width - x)
+                                                else -> PointF(x, y)
+                                            }
+                                        }
+                                        val mapped = corners.map(::map)
+                                        val left = mapped.minOf { it.x }.coerceIn(0f, displayWidth)
+                                        val top = mapped.minOf { it.y }.coerceIn(0f, displayHeight)
+                                        val right = mapped.maxOf { it.x }.coerceIn(0f, displayWidth)
+                                        val bottom = mapped.maxOf { it.y }.coerceIn(0f, displayHeight)
+                                        val width = right - left
+                                        val height = bottom - top
+                                        if (width <= 2f || height <= 2f) return
+                                        // A page-sized raster is the scanned page itself, not an illustration.
+                                        if (width >= displayWidth * 0.92f && height >= displayHeight * 0.92f) return
+                                        val bitmap = pdImage.image ?: return
+                                        try {
+                                            val bytes = java.io.ByteArrayOutputStream().use { buffer ->
+                                                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, buffer)) {
+                                                    throw IOException("PDF image PNG encoding failed")
+                                                }
+                                                buffer.toByteArray()
+                                            }
+                                            val name = "images/page-${pageIndex + 1}-${order + 1}.png"
+                                            assets += name to bytes
+                                            entries.put(
+                                                org.json.JSONObject()
+                                                    .put("path", name)
+                                                    .put("pageIndex", pageIndex)
+                                                    .put("order", order++)
+                                                    .put("left", left)
+                                                    .put("top", top)
+                                                    .put("width", width)
+                                                    .put("height", height)
+                                                    .put("pixelWidth", bitmap.width)
+                                                    .put("pixelHeight", bitmap.height),
+                                            )
+                                        } finally {
+                                            bitmap.recycle()
+                                        }
+                                    }
+
+                                    override fun appendRectangle(p0: PointF, p1: PointF, p2: PointF, p3: PointF) = Unit
+                                    override fun clip(windingRule: Path.FillType) = Unit
+                                    override fun moveTo(x: Float, y: Float) = Unit
+                                    override fun lineTo(x: Float, y: Float) = Unit
+                                    override fun curveTo(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float) = Unit
+                                    override fun getCurrentPoint(): PointF? = null
+                                    override fun closePath() = Unit
+                                    override fun endPath() = Unit
+                                    override fun strokePath() = Unit
+                                    override fun fillPath(windingRule: Path.FillType) = Unit
+                                    override fun fillAndStrokePath(windingRule: Path.FillType) = Unit
+                                    override fun shadingFill(shadingName: com.tom_roush.pdfbox.cos.COSName) = Unit
+                                }
+                                engine.processPage(page)
+                            }
+                        }
+                        ZipOutputStream(FileOutputStream(target.fileDescriptor)).use { zip ->
+                            zip.putNextEntry(ZipEntry("manifest.json"))
+                            zip.write(
+                                org.json.JSONObject()
+                                    .put("pageIndex", pageIndex)
+                                    .put("pageWidth", if (rotation == 90 || rotation == 270) crop.height else crop.width)
+                                    .put("pageHeight", if (rotation == 90 || rotation == 270) crop.width else crop.height)
+                                    .put("rotation", rotation)
+                                    .put("images", entries)
+                                    .toString().toByteArray(Charsets.UTF_8),
+                            )
+                            zip.closeEntry()
+                            assets.forEach { (name, bytes) ->
+                                zip.putNextEntry(ZipEntry(name))
+                                zip.write(bytes)
+                                zip.closeEntry()
+                            }
+                        }
+                        succeeded = true
+                    }
+                }
+            } catch (e: Throwable) {
+                MiruLog.event("pdf", "pdf_image_extract_failed", "page" to pageIndex, "error" to e::class.simpleName)
             }
             return succeeded
         }
