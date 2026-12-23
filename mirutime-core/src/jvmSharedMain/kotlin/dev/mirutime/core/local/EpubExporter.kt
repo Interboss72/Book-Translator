@@ -28,6 +28,10 @@ private val BR_TAG_BREAK = Regex("(?i)<br\\s*/?>")
 
 // src of an <img ...> tag (tag and attribute names are case-insensitive).
 private val IMG_SRC_REGEX = Regex("""<img\b[^>]*?\bsrc\s*=\s*["']([^"']*)["'][^>]*>""", RegexOption.IGNORE_CASE)
+private val PDF_IMAGE_GEOMETRY_REGEX = Regex(
+    """\b(data-pdf-(?:page|left|top|width|height))\s*=\s*["']([0-9.+-]+)["']""",
+    RegexOption.IGNORE_CASE,
+)
 
 // Port of NoveLA STRIP_HTML_TAGS (core/utils/extensions.kt): a regex is enough
 // here because the body is only reduced to paragraphs afterwards.
@@ -272,10 +276,18 @@ suspend fun exportStreaming(
                             val fileName = "images/$imageBaseName-img-$imageIndex.${imageExtension(mime)}"
                             zip.writeEntryBytes("OEBPS/$fileName", bytes)
                             chapterImages += fileName to mime
-                            append("""    <img src="$fileName" alt=""/>""")
+                            val geometry = PDF_IMAGE_GEOMETRY_REGEX.findAll(m.value)
+                                .joinToString("") { match ->
+                                    " ${match.groupValues[1].lowercase()}=\"${xmlEscape(match.groupValues[2])}\""
+                                }
+                            append("""    <img src="$fileName" alt=""$geometry/>""")
                         } else {
                             // No bytes — keep the original src untouched.
-                            append("""    <img src="${xmlEscape(src)}" alt=""/>""")
+                            val geometry = PDF_IMAGE_GEOMETRY_REGEX.findAll(m.value)
+                                .joinToString("") { match ->
+                                    " ${match.groupValues[1].lowercase()}=\"${xmlEscape(match.groupValues[2])}\""
+                                }
+                            append("""    <img src="${xmlEscape(src)}" alt=""$geometry/>""")
                         }
                         imageIndex++
                         lastEnd = m.range.last + 1
