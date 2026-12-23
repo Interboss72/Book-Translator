@@ -45,12 +45,14 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.zip.ZipInputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** One supported local format, its install/source id and content-addressed name. */
 internal enum class LocalImportFormat(
@@ -785,8 +787,70 @@ class LocalBookImporter(
         // damaged font maps remain linked to their original rendered PDF page.
         val html = StringBuilder()
         var readablePages = 0
+        var extractedImageCount = 0
         for (pageIndex in 0 until pageCount) {
             currentCoroutineContext().ensureActive()
+            // Extract placed PDF image objects separately from the page raster.
+            // The manifest carries page geometry and each image's transformed bounds.
+            val imageArchive = File(context.cacheDir, "pdf-images-$bookId-$pageIndex.zip")
+            try {
+                if (pdfRenderer.extractPageImages(file, pageIndex, imageArchive)) {
+                    ZipInputStream(imageArchive.inputStream().buffered()).use { zip ->
+                        var manifest: JSONObject? = null
+                        val payloads = linkedMapOf<String, ByteArray>()
+                        while (true) {
+                            val entry = zip.nextEntry ?: break
+                            if (!entry.isDirectory) {
+                                val bytes = zip.readBytes()
+                                if (entry.name == "manifest.json") {
+                                    manifest = JSONObject(bytes.toString(Charsets.UTF_8))
+                                } else if (!entry.name.startsWith("/") &&
+                                    !entry.name.split('/').any { it == ".." } &&
+                                    bytes.isNotEmpty()
+                                ) {
+                                    payloads[entry.name] = bytes
+                                }
+                            }
+                            zip.closeEntry()
+                        }
+                        val root = manifest
+                            ?: throw IllegalStateException("PDF image manifest missing on page ${pageIndex + 1}")
+                        val images = root.optJSONArray("images") ?: JSONArray()
+                        val pageWidth = root.optDouble("pageWidth", 0.0)
+                        val pageHeight = root.optDouble("pageHeight", 0.0)
+                        if (pageWidth <= 0.0 || pageHeight <= 0.0) {
+                            throw IllegalStateException("Invalid PDF image page geometry on page ${pageIndex + 1}")
+                        }
+                        for (imageIndex in 0 until images.length()) {
+                            val image = images.getJSONObject(imageIndex)
+                            val assetName = image.getString("path")
+                            val bytes = payloads[assetName]
+                                ?: throw IllegalStateException("Missing extracted PDF image: $assetName")
+                            val order = image.optInt("order", imageIndex)
+                            val imagePath = "$bookDir/images/pdf/${pageIndex + 1}/${order + 1}.png"
+                            fileSystem.write(imagePath, bytes)
+                            if (!fileSystem.exists(imagePath)) {
+                                throw IllegalStateException("Cannot save extracted PDF image: $imagePath")
+                            }
+                            val left = image.optDouble("left", 0.0) / pageWidth * 100.0
+                            val top = image.optDouble("top", 0.0) / pageHeight * 100.0
+                            val width = image.optDouble("width", 0.0) / pageWidth * 100.0
+                            val height = image.optDouble("height", 0.0) / pageHeight * 100.0
+                            if (width <= 0.0 || height <= 0.0) {
+                                throw IllegalStateException("Invalid PDF image bounds: $assetName")
+                            }
+                            val src = File(baseDir, imagePath).toURI().toString()
+                            html.append(
+                                """<p><img src="$src" alt="" data-pdf-page="$pageIndex" data-pdf-left="$left" data-pdf-top="$top" data-pdf-width="$width" data-pdf-height="$height"/></p>"""
+                            )
+                            extractedImageCount++
+                        }
+                    }
+                }
+            } finally {
+                imageArchive.delete()
+            }
+
             val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
             val pageHtml = layout?.let(::pdfPageLayoutToHtml)
             if (pageHtml != null) {
@@ -810,7 +874,7 @@ class LocalBookImporter(
                 }
             }
         }
-        if (readablePages > 0) {
+        if (readablePages > 0 || extractedImageCount > 0) {
             val bodyPath = "$bookDir/chapters/$chapterId.html"
             val bytes = html.toString().encodeToByteArray()
             fileSystem.write(bodyPath, bytes)
