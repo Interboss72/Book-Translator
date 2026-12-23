@@ -18,6 +18,9 @@ interface IPdfRenderService {
     // Extracts ordered text lines and their page-relative bounding boxes as UTF-8 JSON.
     boolean extractPageTextLayout(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
 
+    // Extracts page image placements and PNG assets into a ZIP archive. The manifest stores page-relative bounds.
+    boolean extractPageImages(in ParcelFileDescriptor pdf, int pageIndex, in ParcelFileDescriptor dst);
+
     // Writes translated text overlays into a copy of the original PDF. Overlay JSON is UTF-8.
     boolean exportTranslatedPdf(in ParcelFileDescriptor pdf, in ParcelFileDescriptor overlays, in ParcelFileDescriptor dst);
 }
