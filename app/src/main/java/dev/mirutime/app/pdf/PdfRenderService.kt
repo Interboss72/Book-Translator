@@ -167,6 +167,9 @@ class PdfRenderService : Service() {
                         val duplicate = ParcelFileDescriptor.dup(source.fileDescriptor)
                         val entries = org.json.JSONArray()
                         val assets = mutableListOf<Pair<String, ByteArray>>()
+                        var pageWidth = 0f
+                        var pageHeight = 0f
+                        var pageRotation = 0
                         AutoCloseInputStream(duplicate).use { input ->
                             PDDocument.load(input).use { document ->
                                 if (pageIndex !in 0 until document.numberOfPages) {
@@ -177,6 +180,9 @@ class PdfRenderService : Service() {
                                 val rotation = ((page.rotation % 360) + 360) % 360
                                 val displayWidth = if (rotation == 90 || rotation == 270) crop.height else crop.width
                                 val displayHeight = if (rotation == 90 || rotation == 270) crop.width else crop.height
+                                pageWidth = displayWidth
+                                pageHeight = displayHeight
+                                pageRotation = rotation
                                 var order = 0
                                 val engine = object : PDFGraphicsStreamEngine(page) {
                                     override fun drawImage(pdImage: PDImage) {
@@ -255,9 +261,9 @@ class PdfRenderService : Service() {
                             zip.write(
                                 org.json.JSONObject()
                                     .put("pageIndex", pageIndex)
-                                    .put("pageWidth", if (rotation == 90 || rotation == 270) crop.height else crop.width)
-                                    .put("pageHeight", if (rotation == 90 || rotation == 270) crop.width else crop.height)
-                                    .put("rotation", rotation)
+                                    .put("pageWidth", pageWidth)
+                                    .put("pageHeight", pageHeight)
+                                    .put("rotation", pageRotation)
                                     .put("images", entries)
                                     .toString().toByteArray(Charsets.UTF_8),
                             )
