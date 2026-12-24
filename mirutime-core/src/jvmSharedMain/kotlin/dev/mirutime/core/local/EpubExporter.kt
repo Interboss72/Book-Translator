@@ -275,7 +275,7 @@ suspend fun exportStreaming(
                                 fileName
                             } else src
                             val originalTag = match.value
-                            val srcAttribute = Regex("""(?i)\\bsrc\\s*=\\s*["'][^"']*["']""")
+                            val srcAttribute = Regex("""(?i)\bsrc\s*=\s*["'][^"']*["']""")
                             append(originalTag.replaceFirst(srcAttribute, """src="${xmlEscape(replacementSrc)}""""))
                             lastEnd = match.range.last + 1
                         }
