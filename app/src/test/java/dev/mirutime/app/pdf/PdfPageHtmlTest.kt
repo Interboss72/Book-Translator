@@ -80,7 +80,7 @@ class PdfPageHtmlTest {
         assertNull(pdfPageLayoutToHtml(layout))
     }
     @Test
-    fun `text lines retain page relative positioning`() {
+    fun `text lines use vertical flow without absolute coordinates`() {
         val html = pdfPageLayoutToHtml(
             PdfPageTextLayout(
                 600f, 800f, 0,
@@ -91,7 +91,7 @@ class PdfPageHtmlTest {
         )
 
         org.junit.Assert.assertNotNull(html)
-        org.junit.Assert.assertTrue(html!!.contains("""data-pdf-layout="page""""))
+        org.junit.Assert.assertTrue(html!!.contains("""data-pdf-layout="vertical""""))
         org.junit.Assert.assertTrue(html.contains("left:10.0%;top:10.0%;width:50.0%"))
         org.junit.Assert.assertTrue(html.contains("aspect-ratio:600.0/800.0"))
     }
