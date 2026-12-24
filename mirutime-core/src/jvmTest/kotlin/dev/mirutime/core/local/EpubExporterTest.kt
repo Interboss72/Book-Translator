@@ -416,4 +416,33 @@ class EpubExporterTest {
         assertEquals(250, progress.size)
         assertEquals(250 to 250, progress.last())
     }
+
+    @Test
+    fun `pdf illustration placement metadata survives epub export`() = runBlocking {
+        val html = """<p>Before illustration</p><p><img src="file:///tmp/figure.png" alt="" data-pdf-page="2" data-pdf-left="12.5" data-pdf-top="18.0" data-pdf-width="30.0" data-pdf-height="22.0"/></p><p>After illustration</p>"""
+        val provider = FakeProvider(
+            details(listOf(chapter(1))),
+            mapOf(1 to content(1, html)),
+        )
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val out = ByteArrayOutputStream()
+        val result = BookEpubExporter(
+            provider,
+            chapterBodyLoader = { _, _ -> html },
+            fetchImage = { _, _ -> png },
+        ).export("test://book", includeTranslation = false, outputStream = out)
+
+        assertTrue(result is EpubExportResult.Success)
+        val entries = unzip(out.toByteArray())
+        val xhtml = entries.getValue("OEBPS/chapter-001.xhtml").toString(Charsets.UTF_8)
+        assertTrue(xhtml.contains("""data-pdf-page="2""""))
+        assertTrue(xhtml.contains("""data-pdf-left="12.5""""))
+        assertTrue(xhtml.contains("""data-pdf-top="18.0""""))
+        assertTrue(xhtml.contains("""data-pdf-width="30.0""""))
+        assertTrue(xhtml.contains("""data-pdf-height="22.0""""))
+        assertTrue(entries.keys.any { it.startsWith("OEBPS/images/chapter-001-img-") })
+        assertTrue(xhtml.indexOf("Before illustration") < xhtml.indexOf("chapter-001-img-0"))
+        assertTrue(xhtml.indexOf("chapter-001-img-0") < xhtml.indexOf("After illustration"))
+    }
+
 }
