@@ -26,6 +26,7 @@ import dev.mirutime.app.features.reader.data.MaxPdfPages
 import dev.mirutime.app.features.reader.data.pdfPageRefs
 import dev.mirutime.app.pdf.PdfPageRenderer
 import dev.mirutime.app.pdf.PdfOcrRecognizer
+import dev.mirutime.app.pdf.PdfTextQuality
 import dev.mirutime.app.pdf.pdfPageLayoutToHtml
 import dev.mirutime.data.library.BookEntity
 import dev.mirutime.data.library.BookTagEntity
@@ -852,7 +853,9 @@ class LocalBookImporter(
             }
 
             val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
-            val pageHtml = layout?.let(::pdfPageLayoutToHtml)
+            val pageHtml = layout
+                ?.takeIf { PdfTextQuality.assess(it.lines).usable }
+                ?.let(::pdfPageLayoutToHtml)
             if (pageHtml != null) {
                 html.append(pageHtml.replaceFirst(">", ">${pageImages}"))
                 readablePages++
