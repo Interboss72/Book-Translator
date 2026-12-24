@@ -1,6 +1,7 @@
 package dev.mirutime.app.pdf
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,7 +29,7 @@ class PdfPageHtmlTest {
         )
 
         val html = pdfPageLayoutToHtml(layout)
-        assertTrue(html!!.contains("data-pdf-layout=\"page\""))
+        assertTrue(html!!.contains("data-pdf-layout=\"vertical\""))
         assertTrue(html.contains("First line of a sentence"))
         assertTrue(html.contains("continues on the next baseline."))
         assertTrue(html.contains("A separate paragraph follows."))
@@ -48,7 +49,7 @@ class PdfPageHtmlTest {
 
         val html = pdfPageLayoutToHtml(layout)
         assertTrue(html!!.contains("A readable sentence with &lt;tags&gt; &amp; &quot;quotes&quot;."))
-        assertTrue(html.contains("data-pdf-layout=\"page\""))
+        assertTrue(html.contains("data-pdf-layout=\"vertical\""))
     }
 
     @Test
