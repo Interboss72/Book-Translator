@@ -93,8 +93,9 @@ class PdfPageHtmlTest {
 
         org.junit.Assert.assertNotNull(html)
         org.junit.Assert.assertTrue(html!!.contains("""data-pdf-layout="vertical""""))
-        org.junit.Assert.assertTrue(html.contains("left:10.0%;top:10.0%;width:50.0%"))
-        org.junit.Assert.assertTrue(html.contains("aspect-ratio:600.0/800.0"))
+        org.junit.Assert.assertFalse(html.contains("position:absolute"))
+        org.junit.Assert.assertFalse(html.contains("left:"))
+        org.junit.Assert.assertFalse(html.contains("aspect-ratio:"))
     }
 
 }
