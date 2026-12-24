@@ -7,7 +7,9 @@ package dev.mirutime.app.pdf
  * columns. Those pages must use OCR/layout handling instead of silently
  * emitting text in an unreliable reading order.
  */
-fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? {
+fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? = pdfPageLayoutToPositionedHtml(layout)
+
+fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? {
     val lines = layout.lines
         .filter { it.text.isNotBlank() && it.left.isFinite() && it.top.isFinite() }
         .sortedWith(compareBy<PdfPageTextLine> { it.top }.thenBy { it.left })
@@ -15,26 +17,18 @@ fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? {
     if (!PdfTextQuality.assess(lines).usable || lines.isEmpty()) return null
     if (looksLikeMultipleColumns(lines, layout.pageWidth)) return null
 
-    val paragraphs = mutableListOf<StringBuilder>()
-    var previous: PdfPageTextLine? = null
-    for (line in lines) {
-        val prior = previous
-        val gap = prior?.let { line.top - (it.top + it.height) } ?: 0f
-        val typicalHeight = prior?.height?.coerceAtLeast(line.height) ?: line.height
-        val paragraphGap = maxOf(typicalHeight * 0.85f, line.fontSize * 0.75f, 2f)
-        if (prior == null || gap > paragraphGap) {
-            paragraphs += StringBuilder(escapePdfHtml(line.text.trim()))
-        } else {
-            paragraphs.last().append(' ').append(escapePdfHtml(line.text.trim()))
-        }
-        previous = line
+    val width = layout.pageWidth
+    val height = layout.pageHeight
+    val content = lines.joinToString("") { line ->
+        val left = (line.left / width * 100f).coerceIn(-5f, 105f)
+        val top = (line.top / height * 100f).coerceIn(-5f, 105f)
+        val lineWidth = (line.width / width * 100f).coerceIn(0.1f, 110f)
+        val lineHeight = (line.height / height * 100f).coerceIn(0.1f, 110f)
+        val fontSize = (line.fontSize / height * 100f).coerceIn(0.2f, 12f)
+        """<span class="pdf-line" style="position:absolute;left:$left%;top:$top%;width:$lineWidth%;min-height:$lineHeight%;font-size:$fontSize%;line-height:1.15;white-space:pre-wrap;">${escapePdfHtml(line.text.trim())}</span>"""
     }
-
-    return paragraphs
-        .map { it.toString().trim() }
-        .filter { it.isNotEmpty() }
-        .joinToString(separator = "") { "<p>$it</p>" }
-        .takeIf { it.isNotBlank() }
+    return """<div class="pdf-page" data-pdf-layout="page" data-pdf-page-width="$width" data-pdf-page-height="$height" style="position:relative;width:100%;aspect-ratio:$width/$height;overflow:hidden;">$content</div>"""
+        .takeIf { content.isNotBlank() }
 }
 
 private fun looksLikeMultipleColumns(
