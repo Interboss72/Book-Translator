@@ -256,7 +256,32 @@ suspend fun exportStreaming(
                 // Text and images in source order: text between <img> tags is
                 // split into paragraphs; images are embedded when bytes are
                 // available and rewritten to a local src.
-                val bodyXml = buildString {
+                val bodyXml = if (trimmedBody.contains("""data-pdf-layout="page"""")) {
+                    // PDF pages are already structured as a positioned canvas.
+                    // Preserve the canvas and its text geometry; only rewrite image
+                    // sources and register embedded image resources.
+                    buildString {
+                        var lastEnd = 0
+                        IMG_SRC_REGEX.findAll(trimmedBody).forEach { match ->
+                            append(trimmedBody.substring(lastEnd, match.range.first))
+                            val src = Parser.unescapeEntities(match.groupValues[1], false)
+                            val bytes = imageByteLoader(src)?.takeIf { it.size <= MAX_EMBEDDED_IMAGE_BYTES }
+                            val replacementSrc = if (bytes != null && bytes.isNotEmpty()) {
+                                val mime = detectImageMime(bytes)
+                                val fileName = "images/$imageBaseName-img-$imageIndex.${imageExtension(mime)}"
+                                zip.writeEntryBytes("OEBPS/$fileName", bytes)
+                                chapterImages += fileName to mime
+                                imageIndex++
+                                fileName
+                            } else src
+                            val originalTag = match.value
+                            val srcAttribute = Regex("""(?i)\\bsrc\\s*=\\s*["'][^"']*["']""")
+                            append(originalTag.replaceFirst(srcAttribute, """src="${xmlEscape(replacementSrc)}""""))
+                            lastEnd = match.range.last + 1
+                        }
+                        append(trimmedBody.substring(lastEnd))
+                    }
+                } else buildString {
                     var lastEnd = 0
                     IMG_SRC_REGEX.findAll(trimmedBody).forEach { m ->
                         val textPart = trimmedBody.substring(lastEnd, m.range.first)
