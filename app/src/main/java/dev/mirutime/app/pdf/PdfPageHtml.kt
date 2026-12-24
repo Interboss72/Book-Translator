@@ -1,14 +1,19 @@
 package dev.mirutime.app.pdf
 
 /**
- * Converts a trustworthy, single-column PDF text layout into reader HTML.
+ * Converts a trustworthy single-column PDF text layout into a vertical,
+ * reflowable sequence of reader paragraphs. Geometry is deliberately not
+ * retained in this first layout mode: translated lines must flow top-to-bottom
+ * instead of keeping the source PDF's absolute coordinates.
  *
  * Returns null for empty/broken text and layouts that look like parallel
  * columns. Those pages must use OCR/layout handling instead of silently
  * emitting text in an unreliable reading order.
  */
-fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? = pdfPageLayoutToPositionedHtml(layout)
+fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? =
+    pdfPageLayoutToPositionedHtml(layout)
 
+/** Kept under its existing API name for callers; output is vertical/reflowable. */
 fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? {
     val lines = layout.lines
         .filter { it.text.isNotBlank() && it.left.isFinite() && it.top.isFinite() }
@@ -17,17 +22,10 @@ fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? {
     if (!PdfTextQuality.assess(lines).usable || lines.isEmpty()) return null
     if (looksLikeMultipleColumns(lines, layout.pageWidth)) return null
 
-    val width = layout.pageWidth
-    val height = layout.pageHeight
     val content = lines.joinToString("") { line ->
-        val left = (line.left / width * 100f).coerceIn(-5f, 105f)
-        val top = (line.top / height * 100f).coerceIn(-5f, 105f)
-        val lineWidth = (line.width / width * 100f).coerceIn(0.1f, 110f)
-        val lineHeight = (line.height / height * 100f).coerceIn(0.1f, 110f)
-        val fontSize = (line.fontSize / width * 100f).coerceIn(0.2f, 12f)
-        """<span class="pdf-line" style="position:absolute;left:$left%;top:$top%;width:$lineWidth%;min-height:$lineHeight%;font-size:${fontSize}cqw;line-height:1.15;white-space:pre-wrap;">${escapePdfHtml(line.text.trim())}</span>"""
+        """<p class="pdf-line">${escapePdfHtml(line.text.trim())}</p>"""
     }
-    return """<div class="pdf-page" data-pdf-layout="page" data-pdf-page-width="$width" data-pdf-page-height="$height" style="position:relative;width:100%;aspect-ratio:$width/$height;overflow:hidden;container-type:inline-size;">$content</div>"""
+    return """<div class="pdf-page" data-pdf-layout="vertical">$content</div>"""
         .takeIf { content.isNotBlank() }
 }
 
