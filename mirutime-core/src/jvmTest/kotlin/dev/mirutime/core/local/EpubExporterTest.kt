@@ -439,4 +439,25 @@ class EpubExporterTest {
         assertTrue(xhtml.indexOf("chapter-001-img-0") < xhtml.indexOf("After illustration"))
     }
 
+    @Test
+    fun `positioned PDF page canvas and image geometry survive epub export`() {
+        val html = """<div class="pdf-page" data-pdf-layout="page" data-pdf-page-width="600.0" data-pdf-page-height="800.0" style="position:relative;width:100%;aspect-ratio:600.0/800.0;"><span class="pdf-line" style="position:absolute;left:10%;top:20%;width:50%;font-size:1.2%;">Page text</span><img class="pdf-image" src="figure.png" style="position:absolute;left:30%;top:40%;width:20%;height:15%;"/></div>"""
+        val entries = unzipRaw(
+            exportStreamingToBytes(
+                totalChapters = 1,
+                chapterLoader = { _, _ -> listOf("PDF page" to html) },
+                imageByteLoader = { if (it == "figure.png") png else null },
+            ),
+        )
+        val xhtml = entries.getValue("OEBPS/chapter-001.xhtml").toString(Charsets.UTF_8)
+
+        assertTrue(xhtml.contains("""data-pdf-layout="page""""))
+        assertTrue(xhtml.contains("""aspect-ratio:600.0/800.0"""))
+        assertTrue(xhtml.contains("""left:10%;top:20%"""))
+        assertTrue(xhtml.contains("""left:30%;top:40%;width:20%;height:15%"""))
+        assertTrue(xhtml.contains("""src="images/chapter-001-img-0.png""""))
+        assertTrue(xhtml.contains("Page text"))
+        assertTrue(entries.containsKey("OEBPS/images/chapter-001-img-0.png"))
+    }
+
 }
