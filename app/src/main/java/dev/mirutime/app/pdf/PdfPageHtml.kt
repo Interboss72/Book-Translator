@@ -25,7 +25,7 @@ fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? {
         val lineWidth = (line.width / width * 100f).coerceIn(0.1f, 110f)
         val lineHeight = (line.height / height * 100f).coerceIn(0.1f, 110f)
         val fontSize = (line.fontSize / width * 100f).coerceIn(0.2f, 12f)
-        """<span class="pdf-line" style="position:absolute;left:$left%;top:$top%;width:$lineWidth%;min-height:$lineHeight%;font-size:$fontSize cqw;line-height:1.15;white-space:pre-wrap;">${escapePdfHtml(line.text.trim())}</span>"""
+        """<span class="pdf-line" style="position:absolute;left:$left%;top:$top%;width:$lineWidth%;min-height:$lineHeight%;font-size:$fontSizecqw;line-height:1.15;white-space:pre-wrap;">${escapePdfHtml(line.text.trim())}</span>"""
     }
     return """<div class="pdf-page" data-pdf-layout="page" data-pdf-page-width="$width" data-pdf-page-height="$height" style="position:relative;width:100%;aspect-ratio:$width/$height;overflow:hidden;container-type:inline-size;">$content</div>"""
         .takeIf { content.isNotBlank() }
