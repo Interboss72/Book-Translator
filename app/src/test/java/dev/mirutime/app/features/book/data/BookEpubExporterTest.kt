@@ -793,4 +793,21 @@ class BookEpubExporterTest {
         assertTrue(result is EpubExportResult.Failure)
     }
 
+    @Test
+    fun `vertical pdf lines translate as separate flowing paragraphs`() {
+        val html = """<div class="pdf-page" data-pdf-layout="vertical"><p class="pdf-line">First source line</p><p class="pdf-line">Second source line</p></div>"""
+
+        val result = translatedChapterHtml(
+            html,
+            "chapter",
+            mapOf(0 to "Первая строка", 1 to "Вторая строка"),
+        )
+
+        assertTrue(result.contains("<p>Первая строка</p>"))
+        assertTrue(result.contains("<p>Вторая строка</p>"))
+        assertFalse(result.contains("First source line"))
+        assertFalse(result.contains("Second source line"))
+        assertTrue(result.indexOf("Первая строка") < result.indexOf("Вторая строка"))
+    }
+
 }
