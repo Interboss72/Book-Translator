@@ -419,7 +419,7 @@ class EpubExporterTest {
 
     @Test
     fun `pdf illustration placement metadata survives epub export`() = runBlocking {
-        val html = """<p>Before illustration</p><p><img src="file:///tmp/figure.png" alt="" data-pdf-page="2" data-pdf-left="12.5" data-pdf-top="18.0" data-pdf-width="30.0" data-pdf-height="22.0"/></p><p>After illustration</p>"""
+        val html = """<p>Before illustration</p><p><img src="https://example.test/figure.png" alt="" data-pdf-page="2" data-pdf-left="12.5" data-pdf-top="18.0" data-pdf-width="30.0" data-pdf-height="22.0"/></p><p>After illustration</p>"""
         val provider = FakeProvider(
             details(listOf(chapter(1))),
             mapOf(1 to content(1, html)),
