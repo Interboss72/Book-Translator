@@ -810,4 +810,43 @@ class BookEpubExporterTest {
         assertTrue(result.indexOf("Первая строка") < result.indexOf("Вторая строка"))
     }
 
+
+    @Test
+    fun `vertical pdf chapter exports translated flow and embedded illustration`() = runBlocking {
+        val html = """<div class="pdf-page" data-pdf-layout="vertical"><p class="pdf-line">First source line</p><p class="pdf-line"><img src="pdfpage://42/0" alt="Figure"/></p><p class="pdf-line">Second source line</p></div>"""
+        val provider = FakeProvider(
+            details(listOf(chapter(1))),
+            mapOf(1 to content(1, html)),
+        )
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x01)
+        val out = ByteArrayOutputStream()
+
+        val result = BookEpubExporter(
+            provider,
+            chapterBodyLoader = { _, _ -> html },
+            translationsFor = { _, _, source ->
+                assertEquals(html, source)
+                mapOf(0 to "Первая строка", 2 to "Вторая строка")
+            },
+            pdfPageImageLoader = { url ->
+                assertEquals("pdfpage://42/0", url)
+                jpeg
+            },
+        ).export("test://book", includeTranslation = true, outputStream = out)
+
+        assertEquals(EpubExportResult.Success(1), result)
+        val entries = unzip(out.toByteArray())
+        val chapterHtml = entries.getValue("OEBPS/chapter-001.xhtml").toString(Charsets.UTF_8)
+
+        assertTrue(chapterHtml.contains("<p>Первая строка</p>"))
+        assertTrue(chapterHtml.contains("<p>Вторая строка</p>"))
+        assertFalse(chapterHtml.contains("First source line"))
+        assertFalse(chapterHtml.contains("Second source line"))
+        assertTrue(chapterHtml.indexOf("Первая строка") < chapterHtml.indexOf("chapter-001-img-0.jpg"))
+        assertTrue(chapterHtml.indexOf("chapter-001-img-0.jpg") < chapterHtml.indexOf("Вторая строка"))
+        assertFalse(chapterHtml.contains("position:absolute"))
+        assertTrue(entries.containsKey("OEBPS/images/chapter-001-img-0.jpg"))
+        assertTrue(jpeg.contentEquals(entries.getValue("OEBPS/images/chapter-001-img-0.jpg")))
+    }
+
 }
