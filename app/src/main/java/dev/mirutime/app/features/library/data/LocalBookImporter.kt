@@ -790,8 +790,8 @@ class LocalBookImporter(
         var extractedImageCount = 0
         for (pageIndex in 0 until pageCount) {
             currentCoroutineContext().ensureActive()
-            // Extract placed PDF image objects separately from the page raster.
-            // The manifest carries page geometry and each image's transformed bounds.
+            // Collect image objects first, then place them on the same page canvas as text.
+            val pageImages = StringBuilder()
             val imageArchive = File(context.cacheDir, "pdf-images-$bookId-$pageIndex.zip")
             try {
                 if (pdfRenderer.extractPageImages(file, pageIndex, imageArchive)) {
@@ -840,8 +840,8 @@ class LocalBookImporter(
                                 throw IllegalStateException("Invalid PDF image bounds: $assetName")
                             }
                             val src = File(baseDir, imagePath).toURI().toString()
-                            html.append(
-                                """<p><img src="$src" alt="" data-pdf-page="$pageIndex" data-pdf-left="$left" data-pdf-top="$top" data-pdf-width="$width" data-pdf-height="$height"/></p>"""
+                            pageImages.append(
+                                """<img class="pdf-image" src="$src" alt="" data-pdf-page="$pageIndex" data-pdf-left="$left" data-pdf-top="$top" data-pdf-width="$width" data-pdf-height="$height" style="position:absolute;left:$left%;top:$top%;width:$width%;height:$height%;object-fit:fill;"/>"""
                             )
                             extractedImageCount++
                         }
@@ -854,7 +854,7 @@ class LocalBookImporter(
             val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
             val pageHtml = layout?.let(::pdfPageLayoutToHtml)
             if (pageHtml != null) {
-                html.append(pageHtml)
+                html.append(pageHtml.replaceFirst(">", ">${pageImages}"))
                 readablePages++
             } else {
                 // Missing or corrupt text layers are recognized locally, not imported as page screenshots.
@@ -867,7 +867,7 @@ class LocalBookImporter(
                         ?: throw IllegalStateException("OCR found no readable text on PDF page ${pageIndex + 1}")
                     val ocrHtml = pdfPageLayoutToHtml(ocrLayout)
                         ?: throw IllegalStateException("OCR output is not usable on PDF page ${pageIndex + 1}")
-                    html.append(ocrHtml)
+                    html.append(ocrHtml.replaceFirst(">", ">${pageImages}"))
                     readablePages++
                 } finally {
                     ocrImage.delete()
