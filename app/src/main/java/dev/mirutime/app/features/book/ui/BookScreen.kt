@@ -176,6 +176,9 @@ import dev.mirutime.app.di.ReaderGraph
 import dev.mirutime.app.core.buildPluginErrorReport
 import dev.mirutime.app.core.PluginErrorReport
 import dev.mirutime.app.design.components.PluginErrorState
+import dev.mirutime.app.pdf.PdfBookConverter
+import dev.mirutime.pdfepub.model.ConversionProgress
+import dev.mirutime.pdfepub.model.ConversionPhase
 import dev.mirutime.app.features.book.data.BookDataProvider
 import dev.mirutime.app.features.book.data.MembershipResult
 import dev.mirutime.app.features.book.data.PluginBookIndex
