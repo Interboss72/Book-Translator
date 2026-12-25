@@ -861,7 +861,7 @@ class LocalBookImporter(
                 ?.takeIf { PdfTextQuality.assess(it.lines).usable }
                 ?.let { pdfPageLayoutToHtml(it, pageImages) }
             if (pageHtml != null) {
-                html.append(pageHtml.replaceFirst(">", ">${pageImages}"))
+                html.append(pageHtml)
                 readablePages++
             } else {
                 // Missing or corrupt text layers are recognized locally, not imported as page screenshots.
@@ -874,7 +874,7 @@ class LocalBookImporter(
                         ?: throw IllegalStateException("OCR found no readable text on PDF page ${pageIndex + 1}")
                     val ocrHtml = pdfPageLayoutToHtml(ocrLayout, pageImages)
                         ?: throw IllegalStateException("OCR output is not usable on PDF page ${pageIndex + 1}")
-                    html.append(ocrHtml.replaceFirst(">", ">${pageImages}"))
+                    html.append(ocrHtml)
                     readablePages++
                 } finally {
                     ocrImage.delete()
