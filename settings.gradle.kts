@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Book-Translator"
 include(":app")
+include(":pdf-epub-engine")
 include(":ui-kit")
 include(":core-reader-model")
 include(":mirutime-core")
