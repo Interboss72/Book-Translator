@@ -109,7 +109,7 @@ class PdfBookConverter(
                 imageCount += images.size
                 val extraction = PdfEnginePageAdapter.adapt(
                     pageNumber = pageNumber,
-                    layout = layout,
+                    layout = if (options.ocrMode == OcrMode.ALWAYS_OCR) null else layout,
                     images = images,
                     pageWidth = layout.pageWidth,
                     pageHeight = layout.pageHeight,
