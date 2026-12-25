@@ -93,7 +93,7 @@ class PdfBookConverter(
                             if (!renderer.renderPage(sourcePdf, index, 2200, rendered)) {
                                 throw IllegalStateException("Не удалось подготовить страницу $pageNumber для OCR")
                             }
-                            ocr.recognize(rendered)
+                            ocr.recognize(rendered, options.ocrLanguages)
                         } finally {
                             rendered.delete()
                         }
