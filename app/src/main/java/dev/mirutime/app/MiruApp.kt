@@ -26,6 +26,7 @@ import dev.mirutime.app.di.ReaderGraph
 import dev.mirutime.app.di.TranslationGraph
 import dev.mirutime.app.di.host.AndroidFileSystem
 import dev.mirutime.app.pdf.PdfPageRenderer
+import dev.mirutime.app.pdf.PdfBookConverter
 import dev.mirutime.app.features.book.data.BookEpubExporter
 import dev.mirutime.app.features.book.data.BookCbzExporter
 import dev.mirutime.app.features.book.data.BookPdfExporter
@@ -308,6 +309,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // One isolated-PDF client for the app: the importer and the reader share
     // it, so only one renderer process is ever bound.
     val pdfPageRenderer: PdfPageRenderer by lazy { PdfPageRenderer(this) }
+    val pdfBookConverter: PdfBookConverter by lazy { PdfBookConverter(this, pdfPageRenderer) }
     // SAF import entry point for ImportSheet and the local catalogue.
     val localBookImporter: LocalBookImporter by lazy {
         LocalBookImporter(
