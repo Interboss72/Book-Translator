@@ -1896,9 +1896,20 @@ internal fun BookScreen(
                                                 } catch (cancelled: CancellationException) {
                                                     throw cancelled
                                                 } catch (failure: Exception) {
-                                                    pdfConversion = pdfConversion?.copy(
+                                                    val message = failure.message ?: "Ошибка конвертации"
+                                                    pdfConversion = (pdfConversion ?: ConversionProgress(
                                                         phase = ConversionPhase.ERROR,
-                                                        errorMessage = failure.message ?: "Ошибка конвертации",
+                                                        currentPage = 0,
+                                                        totalPages = 0,
+                                                        textPages = 0,
+                                                        ocrPages = 0,
+                                                        mixedPages = 0,
+                                                        extractedImages = 0,
+                                                        statusMessage = "Ошибка конвертации",
+                                                        errorMessage = message,
+                                                    )).copy(
+                                                        phase = ConversionPhase.ERROR,
+                                                        errorMessage = message,
                                                     )
                                                 } finally {
                                                     pdfConversionBusy = false
