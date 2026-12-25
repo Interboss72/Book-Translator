@@ -33,8 +33,8 @@ internal object PdfEnginePageAdapter {
                 x = line.left,
                 endX = line.left + line.width,
                 fontSize = line.fontSize,
-                pageHeight = selected.pageHeight,
-                pageWidth = selected.pageWidth,
+                pageHeight = height,
+                pageWidth = width,
                 isFromOcr = fromOcr,
             )
         }
