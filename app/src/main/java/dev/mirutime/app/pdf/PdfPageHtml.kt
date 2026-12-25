@@ -16,6 +16,9 @@ data class PdfInlineImage(val yFraction: Float, val html: String)
 fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? =
     pdfPageLayoutToPositionedHtml(layout)
 
+fun pdfPageLayoutToHtml(layout: PdfPageTextLayout, images: List<PdfInlineImage>): String? =
+    pdfPageLayoutToPositionedHtml(layout, images)
+
 /** Kept under its existing API name for callers; output is vertical/reflowable. */
 fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? = pdfPageLayoutToPositionedHtml(layout, emptyList())
 
@@ -25,6 +28,7 @@ fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout, images: List<PdfInl
         .sortedWith(compareBy<PdfPageTextLine> { it.top }.thenBy { it.left })
 
     if (!PdfTextQuality.assess(lines).usable || lines.isEmpty()) return null
+    if (!layout.pageHeight.isFinite() || layout.pageHeight <= 0f) return null
     if (looksLikeMultipleColumns(lines, layout.pageWidth)) return null
 
     val textItems = lines.mapIndexed { index, line ->
