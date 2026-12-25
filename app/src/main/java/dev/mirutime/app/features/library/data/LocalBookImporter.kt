@@ -25,6 +25,10 @@ import dev.mirutime.app.features.local.data.naturalSortKey
 import dev.mirutime.app.features.reader.data.MaxPdfPages
 import dev.mirutime.app.features.reader.data.pdfPageRefs
 import dev.mirutime.app.pdf.PdfInlineImage
+import dev.mirutime.app.pdf.PdfEnginePageAdapter
+import dev.mirutime.pdfepub.model.ExtractedImage
+import dev.mirutime.pdfepub.model.OutlineEntry
+import dev.mirutime.pdfepub.pdf.StructureRebuilder
 import dev.mirutime.app.pdf.PdfPageRenderer
 import dev.mirutime.app.pdf.PdfOcrRecognizer
 import dev.mirutime.app.pdf.PdfTextQuality
@@ -790,10 +794,12 @@ class LocalBookImporter(
         val html = StringBuilder()
         var readablePages = 0
         var extractedImageCount = 0
+        val enginePages = mutableListOf<dev.mirutime.pdfepub.model.PageExtraction>()
         for (pageIndex in 0 until pageCount) {
             currentCoroutineContext().ensureActive()
             // Collect image objects first, then place them on the same page canvas as text.
             val pageImages = mutableListOf<PdfInlineImage>()
+            val engineImages = mutableListOf<ExtractedImage>()
             val imageArchive = File(context.cacheDir, "pdf-images-$bookId-$pageIndex.zip")
             try {
                 if (pdfRenderer.extractPageImages(file, pageIndex, imageArchive)) {
@@ -842,12 +848,25 @@ class LocalBookImporter(
                                 throw IllegalStateException("Invalid PDF image bounds: $assetName")
                             }
                             val src = File(baseDir, imagePath).toURI().toString()
-                            // EPUB is reflowable: keep illustrations in normal document
-                            // flow instead of pinning them to the original PDF page canvas.
+                            val pixelWidth = image.optInt("pixelWidth", 0).coerceAtLeast(0)
+                            val pixelHeight = image.optInt("pixelHeight", 0).coerceAtLeast(0)
+                            val areaCoverage = (width / 100.0 * height / 100.0).toFloat().coerceIn(0f, 1f)
+                            val fileName = File(imagePath).name
+                            engineImages += ExtractedImage(
+                                id = "pdf-${pageIndex + 1}-${order + 1}",
+                                pageNumber = pageIndex + 1,
+                                fileName = fileName,
+                                filePath = File(baseDir, imagePath).absolutePath,
+                                mimeType = "image/png",
+                                widthPx = pixelWidth,
+                                heightPx = pixelHeight,
+                                yTopNorm = top.toFloat().coerceIn(0f, 1f),
+                                yBottomNorm = (top + height).toFloat().coerceIn(0f, 1f),
+                                areaCoverage = areaCoverage,
+                            )
                             pageImages += PdfInlineImage(
                                 yFraction = top.toFloat(),
-                                html = 
-                                """<figure class="pdf-illustration"><img class="pdf-image" src="$src" alt="" style="display:block;max-width:100%;height:auto;margin:0 auto;"/></figure>"""
+                                html = """<figure class="pdf-illustration"><img class="pdf-image" src="$src" alt="" style="display:block;max-width:100%;height:auto;margin:0 auto;"/></figure>"""
                             )
                             extractedImageCount++
                         }
@@ -858,31 +877,47 @@ class LocalBookImporter(
             }
 
             val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
-            val pageHtml = layout
-                ?.takeIf { PdfTextQuality.assess(it.lines).usable }
-                ?.let { pdfPageLayoutToHtml(it, pageImages) }
-            if (pageHtml != null) {
-                html.append(pageHtml)
-                readablePages++
-            } else {
-                // Missing or corrupt text layers are recognized locally, not imported as page screenshots.
+            val usableLayout = layout?.takeIf { PdfTextQuality.assess(it.lines).usable }
+            val ocrLayout = if (usableLayout == null) {
+                // OCR only this page when its extracted text layer is absent or corrupt.
                 val ocrImage = File(context.cacheDir, "pdf-ocr-$bookId-$pageIndex.jpg")
                 try {
                     if (!pdfRenderer.renderPage(file, pageIndex, PDF_OCR_WIDTH, ocrImage)) {
                         throw IllegalStateException("Cannot render PDF page ${pageIndex + 1} for OCR")
                     }
-                    val ocrLayout = pdfOcr.recognize(ocrImage)
-                        ?: throw IllegalStateException("OCR found no readable text on PDF page ${pageIndex + 1}")
-                    val ocrHtml = pdfPageLayoutToHtml(ocrLayout, pageImages)
-                        ?: throw IllegalStateException("OCR output is not usable on PDF page ${pageIndex + 1}")
-                    html.append(ocrHtml)
-                    readablePages++
+                    pdfOcr.recognize(ocrImage)
                 } finally {
                     ocrImage.delete()
                 }
-            }
+            } else null
+            val geometryWidth = usableLayout?.pageWidth ?: ocrLayout?.pageWidth
+                ?: engineImages.firstOrNull()?.let { 595f } ?: 595f
+            val geometryHeight = usableLayout?.pageHeight ?: ocrLayout?.pageHeight
+                ?: 842f
+            enginePages += PdfEnginePageAdapter.adapt(
+                pageNumber = pageIndex + 1,
+                layout = usableLayout,
+                images = engineImages,
+                pageWidth = geometryWidth,
+                pageHeight = geometryHeight,
+                ocrLayout = ocrLayout,
+            )
+            if (usableLayout != null || ocrLayout != null || engineImages.isNotEmpty()) readablePages++
         }
         if (readablePages > 0 || extractedImageCount > 0) {
+            val rebuilt = StructureRebuilder.rebuild(
+                bookTitle = title,
+                pages = enginePages,
+                outline = emptyList<OutlineEntry>(),
+            )
+            for (chapter in rebuilt.chapters) {
+                var chapterHtml = chapter.htmlBody
+                for (image in rebuilt.allImages) {
+                    val stored = File(image.filePath).toURI().toString()
+                    chapterHtml = chapterHtml.replace("../images/${image.fileName}", stored)
+                }
+                html.append(chapterHtml)
+            }
             val bodyPath = "$bookDir/chapters/$chapterId.html"
             val bytes = html.toString().encodeToByteArray()
             fileSystem.write(bodyPath, bytes)
