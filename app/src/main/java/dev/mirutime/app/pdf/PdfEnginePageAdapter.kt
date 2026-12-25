@@ -15,12 +15,16 @@ internal object PdfEnginePageAdapter {
         pageNumber: Int,
         layout: PdfPageTextLayout?,
         images: List<ExtractedImage>,
+        pageWidth: Float,
+        pageHeight: Float,
         ocrLayout: PdfPageTextLayout? = null,
     ): PageExtraction {
         val selected = layout?.takeIf { PdfTextQuality.assess(it.lines).usable } ?: ocrLayout
         val fromOcr = selected != null && selected === ocrLayout
-        val width = selected?.pageWidth ?: images.firstOrNull()?.let { 0f } ?: 0f
-        val height = selected?.pageHeight ?: 0f
+        require(pageWidth.isFinite() && pageWidth > 0f) { "Invalid PDF page width" }
+        require(pageHeight.isFinite() && pageHeight > 0f) { "Invalid PDF page height" }
+        val width = selected?.pageWidth ?: pageWidth
+        val height = selected?.pageHeight ?: pageHeight
         val lines = selected?.lines.orEmpty().map { line ->
             TextLine(
                 pageNumber = pageNumber,
@@ -46,8 +50,8 @@ internal object PdfEnginePageAdapter {
             kind = kind,
             lines = lines,
             images = images,
-            pageWidth = if (width > 0f) width else images.firstOrNull()?.let { 595f } ?: 595f,
-            pageHeight = if (height > 0f) height else 842f,
+            pageWidth = width,
+            pageHeight = height,
         )
     }
 }
