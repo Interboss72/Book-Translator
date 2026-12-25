@@ -116,6 +116,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -1892,6 +1893,8 @@ internal fun BookScreen(
                                                         onProgress = { value -> pdfConversion = value },
                                                     )
                                                     pdfConvertedFile = result
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
                                                 } catch (failure: Exception) {
                                                     pdfConversion = pdfConversion?.copy(
                                                         phase = ConversionPhase.ERROR,
