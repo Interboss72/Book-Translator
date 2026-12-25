@@ -28,6 +28,17 @@ class PdfTextQualityTest {
     }
 
     @Test
+    fun `rejects Russian mojibake even when mapped glyphs are letters`() {
+        val result = PdfTextQuality.assess(
+            listOf(
+                PdfPageTextLine("ȿɥɟɧɚ ȼɥɚɞɢɦɢɪɨɜɧɚ Ʉɨɪɫɭɧ ɉɫɨɪɢɚɡ ɋɬɚɪɢɧɧɵɟ ɢ ɫɨɜɪɟɦɟɧɧɵɟ ɦɟɬɨɞɵ ɥɟɱɟɧɢɹ", 0f, 0f, 300f, 12f, 12f),
+                PdfPageTextLine("Ɂɧɚɱɢɬɟɥɶɧɚɹ ɪɚɫɩɪɨɫɬɪɚɧɟɧɧɨɫɬɶ ɩɫɨɪɢɚɡɚ ɫɪɟɞɢ ɧɚɫɟɥɟɧɢɹ", 0f, 20f, 300f, 12f, 12f),
+            ),
+        )
+        assertFalse(result.usable)
+    }
+
+    @Test
     fun `rejects punctuation and isolated fragments`() {
         val result = PdfTextQuality.assess(
             listOf(
