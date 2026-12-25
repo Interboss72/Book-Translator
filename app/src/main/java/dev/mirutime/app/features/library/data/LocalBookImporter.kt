@@ -841,8 +841,10 @@ class LocalBookImporter(
                                 throw IllegalStateException("Invalid PDF image bounds: $assetName")
                             }
                             val src = File(baseDir, imagePath).toURI().toString()
+                            // EPUB is reflowable: keep illustrations in normal document
+                            // flow instead of pinning them to the original PDF page canvas.
                             pageImages.append(
-                                """<img class="pdf-image" src="$src" alt="" data-pdf-page="$pageIndex" data-pdf-left="$left" data-pdf-top="$top" data-pdf-width="$width" data-pdf-height="$height" style="position:absolute;left:$left%;top:$top%;width:$width%;height:$height%;object-fit:fill;"/>"""
+                                """<figure class="pdf-illustration"><img class="pdf-image" src="$src" alt="" style="display:block;max-width:100%;height:auto;margin:0 auto;"/></figure>"""
                             )
                             extractedImageCount++
                         }
