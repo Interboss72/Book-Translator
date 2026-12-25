@@ -1,5 +1,8 @@
 package dev.mirutime.app.pdf
 
+data class PdfInlineImage(val yFraction: Float, val html: String)
+
+
 /**
  * Converts a trustworthy single-column PDF text layout into a vertical,
  * reflowable sequence of reader paragraphs. Geometry is deliberately not
@@ -14,7 +17,9 @@ fun pdfPageLayoutToHtml(layout: PdfPageTextLayout): String? =
     pdfPageLayoutToPositionedHtml(layout)
 
 /** Kept under its existing API name for callers; output is vertical/reflowable. */
-fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? {
+fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? = pdfPageLayoutToPositionedHtml(layout, emptyList())
+
+fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout, images: List<PdfInlineImage>): String? {
     val lines = layout.lines
         .filter { it.text.isNotBlank() && it.left.isFinite() && it.top.isFinite() }
         .sortedWith(compareBy<PdfPageTextLine> { it.top }.thenBy { it.left })
@@ -22,9 +27,13 @@ fun pdfPageLayoutToPositionedHtml(layout: PdfPageTextLayout): String? {
     if (!PdfTextQuality.assess(lines).usable || lines.isEmpty()) return null
     if (looksLikeMultipleColumns(lines, layout.pageWidth)) return null
 
-    val content = lines.joinToString("") { line ->
-        """<p class="pdf-line">${escapePdfHtml(line.text.trim())}</p>"""
+    val textItems = lines.mapIndexed { index, line ->
+        (line.top / layout.pageHeight).coerceIn(0f, 1f) to (index * 2 to """<p class="pdf-line">${escapePdfHtml(line.text.trim())}</p>""")
     }
+    val imageItems = images.mapIndexedNotNull { index, image ->
+        if (image.yFraction.isFinite() && image.html.isNotBlank()) image.yFraction.coerceIn(0f, 1f) to (index * 2 + 1 to image.html) else null
+    }
+    val content = (textItems + imageItems).sortedBy { it.first }.joinToString("") { it.second.second }
     return """<div class="pdf-page" data-pdf-layout="vertical">$content</div>"""
         .takeIf { content.isNotBlank() }
 }
