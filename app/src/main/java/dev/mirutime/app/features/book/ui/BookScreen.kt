@@ -251,6 +251,7 @@ import dev.mirutime.core.api.MiruError
 import dev.mirutime.core.api.Outcome
 import dev.mirutime.core.api.PluginError
 import dev.mirutime.core.api.VideoStream
+import java.io.File
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -360,6 +361,9 @@ internal fun BookScreen(
     cbzExporter: BookCbzExporter? = null,
     pdfExporter: dev.mirutime.app.features.book.data.BookPdfExporter? = null,
     pdfBook: Boolean = false,
+    pdfConverter: PdfBookConverter? = null,
+    pdfSourceFile: suspend () -> File? = { null },
+    pdfOutputDir: File? = null,
     // Real queue; null keeps previews/tests on honest "unavailable" toasts.
     downloadEngine: DownloadEngine? = null,
     // Video books use the media3 download manager, not the text engine.
@@ -775,6 +779,33 @@ internal fun BookScreen(
         )
     }
 
+
+    var pdfConversion by remember(bookUrl) { mutableStateOf<ConversionProgress?>(null) }
+    var pdfConvertedFile by remember(bookUrl) { mutableStateOf<File?>(null) }
+    var pdfConversionBusy by remember(bookUrl) { mutableStateOf(false) }
+    val pdfConversionScope = rememberCoroutineScope()
+    val pdfEpubSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/epub+zip"),
+    ) { uri ->
+        val ready = pdfConvertedFile
+        if (uri != null && ready != null && ready.isFile) {
+            pdfConversionScope.launch(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        ready.inputStream().use { input -> input.copyTo(output) }
+                    } ?: error("Не удалось открыть место сохранения")
+                }.onSuccess {
+                    withContext(Dispatchers.Main) {
+                        bookToast(context, "EPUB сохранён")
+                    }
+                }.onFailure { error ->
+                    withContext(Dispatchers.Main) {
+                        bookToast(context, "Не удалось сохранить EPUB: ${error.message.orEmpty()}")
+                    }
+                }
+            }
+        }
+    }
 
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
@@ -1797,6 +1828,86 @@ internal fun BookScreen(
                         },
                         onOpenAuth = { url -> onOpenWebView(url, "") },
                     )
+                }
+            }
+            if (pdfBook && !catalogEntry) {
+                item(key = "pdf-epub-conversion") {
+                    MiruCard(contentPadding = PaddingValues(MiruSpace.L)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
+                            Text("PDF → EPUB", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = when {
+                                    pdfConversionBusy -> pdfConversion?.statusMessage ?: "Подготовка конвертации"
+                                    pdfConvertedFile?.isFile == true -> "EPUB готов к сохранению"
+                                    pdfConversion?.phase == ConversionPhase.ERROR -> pdfConversion?.errorMessage ?: "Ошибка конвертации"
+                                    else -> "Преобразование PDF в EPUB с сохранением текста и отдельных иллюстраций"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (pdfConversionBusy) {
+                                val progress = pdfConversion
+                                val fraction = if (progress == null || progress.totalPages <= 0) 0f
+                                    else progress.currentPage.toFloat() / progress.totalPages
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { fraction.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    "${progress?.currentPage ?: 0} / ${progress?.totalPages ?: 0} страниц · ${(fraction * 100).roundToInt()}% · иллюстраций: ${progress?.extractedImages ?: 0}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            } else {
+                                Text(
+                                    "Иллюстраций: ${pdfConversion?.extractedImages ?: 0}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(MiruSpace.S)) {
+                                if (pdfConvertedFile?.isFile == true) {
+                                    MiruButton(
+                                        onClick = { pdfEpubSaveLauncher.launch("${epubFileName(current.title)}.epub") },
+                                        style = MiruButtonStyle.Primary,
+                                    ) { Text("Скачать EPUB") }
+                                } else {
+                                    MiruButton(
+                                        onClick = {
+                                            if (pdfConversionBusy || pdfConverter == null || pdfOutputDir == null) return@MiruButton
+                                            pdfConversionBusy = true
+                                            pdfConversion = null
+                                            pdfConversionScope.launch {
+                                                try {
+                                                    val source = withContext(Dispatchers.IO) { pdfSourceFile() }
+                                                        ?: error("Исходный PDF не найден в библиотеке")
+                                                    val target = File(pdfOutputDir, "${bookUrl.hashCode().toUInt().toString(16)}.epub")
+                                                    val result = pdfConverter.convert(
+                                                        sourcePdf = source,
+                                                        outputEpub = target,
+                                                        title = current.title,
+                                                        author = current.author,
+                                                        onProgress = { value -> pdfConversion = value },
+                                                    )
+                                                    pdfConvertedFile = result
+                                                } catch (failure: Exception) {
+                                                    pdfConversion = pdfConversion?.copy(
+                                                        phase = ConversionPhase.ERROR,
+                                                        errorMessage = failure.message ?: "Ошибка конвертации",
+                                                    )
+                                                } finally {
+                                                    pdfConversionBusy = false
+                                                }
+                                            }
+                                        },
+                                        style = MiruButtonStyle.Primary,
+                                        enabled = !pdfConversionBusy && pdfConverter != null,
+                                        busy = pdfConversionBusy,
+                                        busyDescription = "Конвертация PDF",
+                                    ) { Text(if (pdfConversion?.phase == ConversionPhase.ERROR) "Повторить" else "Конвертировать в EPUB") }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             // Statistics, shelf, chapters and downloads all describe a library
