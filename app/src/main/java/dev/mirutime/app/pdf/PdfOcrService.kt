@@ -13,15 +13,18 @@ import org.json.JSONObject
 class PdfOcrService : Service() {
  override fun onBind(intent: Intent?): IBinder = OcrBinder()
  private inner class OcrBinder : IPdfOcrService.Stub() {
-  override fun recognize(image: ParcelFileDescriptor?, result: ParcelFileDescriptor?): Boolean = try {
+  override fun recognize(image: ParcelFileDescriptor?, result: ParcelFileDescriptor?, languages: String?): Boolean = try {
    requireNotNull(image).use { source -> requireNotNull(result).use { target ->
+    val requested = requireNotNull(languages).split('+').map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+    check(requested.isNotEmpty() && requested.all { it in SUPPORTED_LANGUAGES }) { "Unsupported OCR languages" }
+    val languageSpec = requested.joinToString("+")
     val bitmap = ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.dup(source.fileDescriptor)).use { BitmapFactory.decodeStream(it) } ?: error("Cannot decode OCR image")
     try {
      val data = File(filesDir,"tessdata").apply { mkdirs() }
-     listOf("rus","eng").forEach { lang -> val model=File(data,"$lang.traineddata"); if(!model.isFile || model.length()==0L) assets.open("tessdata/$lang.traineddata").use { input -> model.outputStream().use { input.copyTo(it) } }; check(model.isFile && model.length()>0L) }
+     requested.forEach { lang -> val model=File(data,"$lang.traineddata"); if(!model.isFile || model.length()==0L) assets.open("tessdata/$lang.traineddata").use { input -> model.outputStream().use { input.copyTo(it) } }; check(model.isFile && model.length()>0L) }
      val api=TessBaseAPI()
      try {
-      check(api.init(filesDir.absolutePath+"/","rus+eng",TessBaseAPI.OEM_LSTM_ONLY)) { "Cannot initialize OCR" }
+      check(api.init(filesDir.absolutePath+"/",languageSpec,TessBaseAPI.OEM_LSTM_ONLY)) { "Cannot initialize OCR for $languageSpec" }
       api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO); api.setImage(bitmap)
       check(api.getUTF8Text().orEmpty().isNotBlank()) { "OCR returned empty text" }
       val iterator=api.resultIterator ?: error("OCR iterator unavailable")
@@ -39,5 +42,8 @@ class PdfOcrService : Service() {
     } finally { bitmap.recycle() }
    } }
   } catch(t:Throwable) { MiruLog.event("pdf","pdf_ocr_failed","error" to (t::class.simpleName ?: "unknown")); false }
+ }
+ private companion object {
+  val SUPPORTED_LANGUAGES = setOf("rus", "eng")
  }
 }
