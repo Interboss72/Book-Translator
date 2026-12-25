@@ -792,7 +792,7 @@ class LocalBookImporter(
         for (pageIndex in 0 until pageCount) {
             currentCoroutineContext().ensureActive()
             // Collect image objects first, then place them on the same page canvas as text.
-            val pageImages = StringBuilder()
+            val pageImages = mutableListOf<PdfInlineImage>()
             val imageArchive = File(context.cacheDir, "pdf-images-$bookId-$pageIndex.zip")
             try {
                 if (pdfRenderer.extractPageImages(file, pageIndex, imageArchive)) {
@@ -834,7 +834,7 @@ class LocalBookImporter(
                                 throw IllegalStateException("Cannot save extracted PDF image: $imagePath")
                             }
                             val left = image.optDouble("left", 0.0) / pageWidth * 100.0
-                            val top = image.optDouble("top", 0.0) / pageHeight * 100.0
+                            val top = image.optDouble("top", 0.0) / pageHeight
                             val width = image.optDouble("width", 0.0) / pageWidth * 100.0
                             val height = image.optDouble("height", 0.0) / pageHeight * 100.0
                             if (width <= 0.0 || height <= 0.0) {
@@ -843,7 +843,9 @@ class LocalBookImporter(
                             val src = File(baseDir, imagePath).toURI().toString()
                             // EPUB is reflowable: keep illustrations in normal document
                             // flow instead of pinning them to the original PDF page canvas.
-                            pageImages.append(
+                            pageImages += PdfInlineImage(
+                                yFraction = top.toFloat(),
+                                html = 
                                 """<figure class="pdf-illustration"><img class="pdf-image" src="$src" alt="" style="display:block;max-width:100%;height:auto;margin:0 auto;"/></figure>"""
                             )
                             extractedImageCount++
@@ -857,7 +859,7 @@ class LocalBookImporter(
             val layout = pdfRenderer.extractPageTextLayout(file, pageIndex)
             val pageHtml = layout
                 ?.takeIf { PdfTextQuality.assess(it.lines).usable }
-                ?.let(::pdfPageLayoutToHtml)
+                ?.let { pdfPageLayoutToHtml(it, pageImages) }
             if (pageHtml != null) {
                 html.append(pageHtml.replaceFirst(">", ">${pageImages}"))
                 readablePages++
@@ -870,7 +872,7 @@ class LocalBookImporter(
                     }
                     val ocrLayout = pdfOcr.recognize(ocrImage)
                         ?: throw IllegalStateException("OCR found no readable text on PDF page ${pageIndex + 1}")
-                    val ocrHtml = pdfPageLayoutToHtml(ocrLayout)
+                    val ocrHtml = pdfPageLayoutToHtml(ocrLayout, pageImages)
                         ?: throw IllegalStateException("OCR output is not usable on PDF page ${pageIndex + 1}")
                     html.append(ocrHtml.replaceFirst(">", ">${pageImages}"))
                     readablePages++
