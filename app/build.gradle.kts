@@ -173,6 +173,7 @@ dependencies {
     implementation(project(":image-loader"))
     implementation(project(":feature-tts"))
     implementation(project(":feature-reader"))
+    implementation(project(":pdf-epub-engine"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.sqlite.bundled)
