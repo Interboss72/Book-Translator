@@ -24,6 +24,7 @@ import dev.mirutime.app.features.local.data.PageImageExtensions
 import dev.mirutime.app.features.local.data.naturalSortKey
 import dev.mirutime.app.features.reader.data.MaxPdfPages
 import dev.mirutime.app.features.reader.data.pdfPageRefs
+import dev.mirutime.app.pdf.PdfInlineImage
 import dev.mirutime.app.pdf.PdfPageRenderer
 import dev.mirutime.app.pdf.PdfOcrRecognizer
 import dev.mirutime.app.pdf.PdfTextQuality
