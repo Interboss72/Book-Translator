@@ -26,6 +26,7 @@ import dev.mirutime.app.di.ReaderGraph
 import dev.mirutime.app.di.TranslationGraph
 import dev.mirutime.app.di.host.AndroidFileSystem
 import dev.mirutime.app.pdf.PdfPageRenderer
+import dev.mirutime.app.pdf.PdfBookConverter
 import dev.mirutime.app.features.book.data.BookEpubExporter
 import dev.mirutime.app.features.book.data.BookCbzExporter
 import dev.mirutime.app.features.book.data.BookPdfExporter
@@ -308,6 +309,7 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
     // One isolated-PDF client for the app: the importer and the reader share
     // it, so only one renderer process is ever bound.
     val pdfPageRenderer: PdfPageRenderer by lazy { PdfPageRenderer(this) }
+    val pdfBookConverter: PdfBookConverter by lazy { PdfBookConverter(this, pdfPageRenderer) }
     // SAF import entry point for ImportSheet and the local catalogue.
     val localBookImporter: LocalBookImporter by lazy {
         LocalBookImporter(
@@ -781,15 +783,20 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
             android.os.Process.myUid() in 99_000..99_999
         }
 
-    /** True in the `:manga_engine` service process, which must not run the full app init. */
-    private fun isMangaEngineProcess(): Boolean {
-        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    private fun currentProcessName(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             android.app.Application.getProcessName()
         } else {
             runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000') }.getOrNull()
         }
-        return name?.endsWith(":manga_engine") == true
-    }
+
+    /** True in the `:manga_engine` service process, which must not run the full app init. */
+    private fun isMangaEngineProcess(): Boolean =
+        currentProcessName()?.endsWith(":manga_engine") == true
+
+    /** OCR owns a small Binder process and must not initialise the full application graph. */
+    private fun isPdfOcrProcess(): Boolean =
+        currentProcessName()?.endsWith(":pdf_ocr") == true
 
     override fun onCreate() {
         super.onCreate()
@@ -797,6 +804,17 @@ class MiruApp : Application(), SingletonImageLoader.Factory {
         // where SharedPreferences/Room are unavailable by design. It only hosts
         // the renderer, so no app initialisation may run there.
         if (isIsolatedProcess()) return
+        // OCR is a dedicated Binder worker. It needs file logging and crash reporting,
+        // but must not initialise Room, WorkManager, network retry, plugins or UI graphs.
+        if (isPdfOcrProcess()) {
+            MiruLog.debugEnabled = BuildConfig.DEBUG
+            runBlocking(Dispatchers.IO) {
+                MiruFileLogger.install(this@MiruApp)
+            }
+            CrashReporter.install()
+            MiruLog.i("pdf-ocr", "OCR service process initialized")
+            return
+        }
         // The manga engine runs in its own process: give it logging + the native trace, but do
         // not initialise settings, Room, plugins or UI graphs there.
         if (isMangaEngineProcess()) {

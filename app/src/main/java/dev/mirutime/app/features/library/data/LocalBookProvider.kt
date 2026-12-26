@@ -234,6 +234,15 @@ class LocalBookProvider(
         }.getOrDefault(false)
     }
 
+    /** Returns the app-private imported PDF copy used by explicit conversion. */
+    suspend fun pdfSourceFile(bookUrl: String): File? = withContext(Dispatchers.IO) {
+        val row = library.book(bookUrl) ?: return@withContext null
+        val localFile = library.localBookFile(row.bookId) ?: return@withContext null
+        if (!localFile.format.equals("pdf", ignoreCase = true)) return@withContext null
+        val relative = localFile.copyPath?.takeIf { it.isNotBlank() } ?: return@withContext null
+        File(baseDir, relative).takeIf { it.isFile && it.length() > 0L }
+    }
+
     private suspend fun resolve(bookUrl: String): Pair<LocalSource, String>? {
         val row = library.book(bookUrl) ?: return null
         val file = library.localBookFile(row.bookId) ?: return null

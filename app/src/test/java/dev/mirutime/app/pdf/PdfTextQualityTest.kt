@@ -17,6 +17,18 @@ class PdfTextQualityTest {
     }
 
     @Test
+    fun `accepts Tibetan transliteration and encoded glyphs in readable English`() {
+        val result = PdfTextQuality.assess(
+            listOf(
+                PdfPageTextLine("THE EIGHT AUSPICIOUS SYMBOLS /g-; Ü<-D#<-/{+Ê (Tibetan: tashee-tag-gyay)", 0f, 0f, 300f, 12f, 12f),
+                PdfPageTextLine("The set of Eight Auspicious Symbols is most popular in Buddhist Tibet.", 0f, 20f, 300f, 12f, 12f),
+                PdfPageTextLine("In Sanskrit they are known as Ashtamangala, meaning eight auspicious.", 0f, 40f, 300f, 12f, 12f),
+            ),
+        )
+        assertTrue(result.usable)
+    }
+
+    @Test
     fun `rejects broken font mapping with Latin extended glyphs`() {
         val result = PdfTextQuality.assess(
             listOf(

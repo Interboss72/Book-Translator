@@ -1,4 +1,5 @@
 package dev.mirutime.app.shell
+import java.io.File
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -964,6 +965,9 @@ fun MiruShell(
                     cbzExporter = bookCbzExporter,
                     pdfExporter = app.bookPdfExporter,
                     pdfBook = isPdfBook,
+                    pdfConverter = app.pdfBookConverter,
+                    pdfSourceFile = { app.localBookProvider.pdfSourceFile(bookUrl) },
+                    pdfOutputDir = File(app.filesDir, "converted_epub"),
                     downloadEngine = downloadEngine,
                     videoDownloads = videoDownloadManager,
                     videoRepository = videoRepository,
