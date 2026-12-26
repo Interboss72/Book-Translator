@@ -4,6 +4,8 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.pdf.PdfRenderer
@@ -184,6 +186,115 @@ class PdfRenderService : Service() {
                                 pageHeight = displayHeight
                                 pageRotation = rotation
                                 var order = 0
+                                data class ImageFragment(
+                                    val bitmap: Bitmap,
+                                    val left: Float,
+                                    val top: Float,
+                                    val right: Float,
+                                    val bottom: Float,
+                                )
+                                val fragments = mutableListOf<ImageFragment>()
+
+                                fun writeAsset(bitmap: Bitmap, left: Float, top: Float, width: Float, height: Float) {
+                                    if (width <= 0f || height <= 0f) {
+                                        bitmap.recycle()
+                                        return
+                                    }
+                                    try {
+                                        val bytes = java.io.ByteArrayOutputStream().use { buffer ->
+                                            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, buffer)) {
+                                                throw IOException("PDF image PNG encoding failed")
+                                            }
+                                            buffer.toByteArray()
+                                        }
+                                        val name = "images/page-${pageIndex + 1}-${order + 1}.png"
+                                        assets += name to bytes
+                                        entries.put(
+                                            org.json.JSONObject()
+                                                .put("path", name)
+                                                .put("pageIndex", pageIndex)
+                                                .put("order", order++)
+                                                .put("left", left)
+                                                .put("top", top)
+                                                .put("width", width)
+                                                .put("height", height)
+                                                .put("pixelWidth", bitmap.width)
+                                                .put("pixelHeight", bitmap.height),
+                                        )
+                                    } finally {
+                                        bitmap.recycle()
+                                    }
+                                }
+
+                                fun flushTinyFragments() {
+                                    if (fragments.isEmpty()) return
+                                    // Build connected components using page-space proximity. A 1.5 pt
+                                    // tolerance absorbs PDF rounding without joining separated artwork.
+                                    val parent = IntArray(fragments.size) { it }
+                                    fun root(index: Int): Int {
+                                        var i = index
+                                        while (parent[i] != i) {
+                                            parent[i] = parent[parent[i]]
+                                            i = parent[i]
+                                        }
+                                        return i
+                                    }
+                                    fun join(a: Int, b: Int) {
+                                        val ra = root(a)
+                                        val rb = root(b)
+                                        if (ra != rb) parent[rb] = ra
+                                    }
+                                    val sorted = fragments.indices.sortedBy { fragments[it].left }
+                                    for (position in sorted.indices) {
+                                        val a = sorted[position]
+                                        val first = fragments[a]
+                                        var next = position + 1
+                                        while (next < sorted.size) {
+                                            val b = sorted[next]
+                                            val second = fragments[b]
+                                            if (second.left > first.right + 1.5f) break
+                                            val xGap = maxOf(0f, maxOf(first.left, second.left) - minOf(first.right, second.right))
+                                            val yGap = maxOf(0f, maxOf(first.top, second.top) - minOf(first.bottom, second.bottom))
+                                            if (xGap <= 1.5f && yGap <= 1.5f) join(a, b)
+                                            next++
+                                        }
+                                    }
+                                    val groups = fragments.indices.groupBy(::root).values
+                                    groups.forEach { indices ->
+                                        val group = indices.map(fragments::get)
+                                        val left = group.minOf { it.left }
+                                        val top = group.minOf { it.top }
+                                        val right = group.maxOf { it.right }
+                                        val bottom = group.maxOf { it.bottom }
+                                        val width = right - left
+                                        val height = bottom - top
+                                        // Only reconstruct a genuine mosaic. Isolated tiny marks remain
+                                        // discarded, while ordinary standalone images use the normal path.
+                                        if (group.size >= 3 && width >= 8f && height >= 8f) {
+                                            val scale = minOf(4f, 4096f / maxOf(width, height)).coerceAtLeast(1f)
+                                            val outWidth = (width * scale).toInt().coerceIn(1, 4096)
+                                            val outHeight = (height * scale).toInt().coerceIn(1, 4096)
+                                            val composite = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+                                            composite.eraseColor(Color.TRANSPARENT)
+                                            val canvas = Canvas(composite)
+                                            group.forEach { fragment ->
+                                                val dstRect = RectF(
+                                                    (fragment.left - left) * scale,
+                                                    (fragment.top - top) * scale,
+                                                    (fragment.right - left) * scale,
+                                                    (fragment.bottom - top) * scale,
+                                                )
+                                                canvas.drawBitmap(fragment.bitmap, null, dstRect, null)
+                                                fragment.bitmap.recycle()
+                                            }
+                                            writeAsset(composite, left, top, width, height)
+                                        } else {
+                                            group.forEach { it.bitmap.recycle() }
+                                        }
+                                    }
+                                    fragments.clear()
+                                }
+
                                 val engine = object : PDFGraphicsStreamEngine(page) {
                                     override fun drawImage(pdImage: PDImage) {
                                         val matrix = graphicsState.currentTransformationMatrix
@@ -210,34 +321,15 @@ class PdfRenderService : Service() {
                                         val bottom = mapped.maxOf { it.y }.coerceIn(0f, displayHeight)
                                         val width = right - left
                                         val height = bottom - top
-                                        if (width <= 2f || height <= 2f) return
+                                        if (width <= 0f || height <= 0f) return
                                         // A page-sized raster is the scanned page itself, not an illustration.
                                         if (width >= displayWidth * 0.92f && height >= displayHeight * 0.92f) return
                                         val bitmap = pdImage.image ?: return
-                                        try {
-                                            val bytes = java.io.ByteArrayOutputStream().use { buffer ->
-                                                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, buffer)) {
-                                                    throw IOException("PDF image PNG encoding failed")
-                                                }
-                                                buffer.toByteArray()
-                                            }
-                                            val name = "images/page-${pageIndex + 1}-${order + 1}.png"
-                                            assets += name to bytes
-                                            entries.put(
-                                                org.json.JSONObject()
-                                                    .put("path", name)
-                                                    .put("pageIndex", pageIndex)
-                                                    .put("order", order++)
-                                                    .put("left", left)
-                                                    .put("top", top)
-                                                    .put("width", width)
-                                                    .put("height", height)
-                                                    .put("pixelWidth", bitmap.width)
-                                                    .put("pixelHeight", bitmap.height),
-                                            )
-                                        } finally {
-                                            bitmap.recycle()
+                                        if (width <= 2f || height <= 2f) {
+                                            fragments += ImageFragment(bitmap, left, top, right, bottom)
+                                            return
                                         }
+                                        writeAsset(bitmap, left, top, width, height)
                                     }
 
                                     override fun appendRectangle(p0: PointF, p1: PointF, p2: PointF, p3: PointF) = Unit
@@ -254,6 +346,8 @@ class PdfRenderService : Service() {
                                     override fun shadingFill(shadingName: com.tom_roush.pdfbox.cos.COSName) = Unit
                                 }
                                 engine.processPage(page)
+                                flushTinyFragments()
+
                             }
                         }
                         ZipOutputStream(FileOutputStream(target.fileDescriptor)).use { zip ->
