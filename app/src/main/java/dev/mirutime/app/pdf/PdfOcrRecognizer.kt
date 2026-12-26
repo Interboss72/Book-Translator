@@ -46,6 +46,7 @@ class PdfOcrRecognizer(context: Context) {
             val ready = CompletableDeferred<IPdfOcrService?>()
             val connection = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                    MiruLog.event("pdf", "pdf_ocr_service_connected", "component" to name?.className.orEmpty())
                     val service = binder?.let { IPdfOcrService.Stub.asInterface(it) }
                     if (service == null) {
                         ready.completeExceptionally(
@@ -57,21 +58,21 @@ class PdfOcrRecognizer(context: Context) {
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    ready.completeExceptionally(
-                        IllegalStateException("OCR service process disconnected"),
-                    )
+                    val failure = IllegalStateException("OCR service process disconnected: $name")
+                    MiruLog.e("pdf", "event=pdf_ocr_service_disconnected", failure)
+                    ready.completeExceptionally(failure)
                 }
 
                 override fun onBindingDied(name: ComponentName?) {
-                    ready.completeExceptionally(
-                        IllegalStateException("OCR service binding died"),
-                    )
+                    val failure = IllegalStateException("OCR service binding died: $name")
+                    MiruLog.e("pdf", "event=pdf_ocr_binding_died", failure)
+                    ready.completeExceptionally(failure)
                 }
 
                 override fun onNullBinding(name: ComponentName?) {
-                    ready.completeExceptionally(
-                        IllegalStateException("OCR service returned a null binding"),
-                    )
+                    val failure = IllegalStateException("OCR service returned a null binding: $name")
+                    MiruLog.e("pdf", "event=pdf_ocr_null_binding", failure)
+                    ready.completeExceptionally(failure)
                 }
             }
 
@@ -127,11 +128,10 @@ class PdfOcrRecognizer(context: Context) {
                         }
                     }
                 } catch (failure: Exception) {
-                    MiruLog.event(
+                    MiruLog.e(
                         "pdf",
-                        "pdf_ocr_binder_call_failed",
-                        "error" to (failure::class.simpleName ?: "unknown"),
-                        "image_bytes" to imageFile.length(),
+                        "event=pdf_ocr_binder_call_failed image_bytes=${imageFile.length()}",
+                        failure,
                     )
                     throw IllegalStateException(
                         "OCR Binder call failed: ${failure.message ?: failure.javaClass.simpleName}",
